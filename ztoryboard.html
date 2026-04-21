@@ -1,0 +1,2862 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ztoryboard 1.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════════════════ */
+:root {
+  --cream:     #F5F0EE;
+  --cream2:    #EDE6E2;
+  --cream3:    #E2D8D3;
+  --rose:      #D4B8B8;
+  --rose2:     #C4A4A4;
+  --rose3:     #A88080;
+  --accent:    #8B5E52;
+  --accent2:   #6B4238;
+  --warm:      #C8A882;
+  --text:      #2C1F1A;
+  --text-dim:  #7A5E58;
+  --text-faint:#B89E98;
+  --white:     #FDFAF8;
+  --shadow:    0 2px 12px rgba(44,31,26,.1);
+  --shadow-lg: 0 8px 32px rgba(44,31,26,.15);
+  --radius:    6px;
+  --radius-lg: 10px;
+  --font:      'DM Sans', sans-serif;
+  --mono:      'DM Mono', monospace;
+  --tr:        0.14s ease;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+
+body {
+  font-family: var(--font);
+  font-size: 12.5px;
+  background: var(--cream2);
+  color: var(--text);
+  display: grid;
+  grid-template-rows: 32px 36px 1fr 34px 110px;
+  grid-template-columns: 48px 1fr 180px;
+  grid-template-areas:
+    "menu    menu    menu"
+    "optsbar optsbar optsbar"
+    "tools   canvas  layers"
+    "tools   meta    layers"
+    "tools   timeline timeline";
+  height: 100vh;
+  user-select: none;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--cream2); }
+::-webkit-scrollbar-thumb { background: var(--rose2); border-radius: 3px; }
+
+/* ═══════════════════════════════════════════════════════════
+   MENU BAR
+═══════════════════════════════════════════════════════════ */
+#menubar {
+  grid-area: menu;
+  background: var(--cream);
+  border-bottom: 1px solid var(--rose);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 2px;
+  z-index: 200;
+}
+
+.app-brand {
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--accent);
+  letter-spacing: .04em;
+  margin-right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.brand-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--warm);
+  box-shadow: 0 0 6px var(--warm);
+}
+
+.menu-item { position: relative; }
+
+.menu-btn {
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
+  padding: 0 9px;
+  height: 32px;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: var(--tr);
+}
+.menu-btn:hover, .menu-btn.open {
+  background: var(--cream2);
+  color: var(--accent);
+}
+
+.dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: var(--white);
+  border: 1px solid var(--rose);
+  border-radius: var(--radius-lg);
+  min-width: 210px;
+  z-index: 500;
+  box-shadow: var(--shadow-lg);
+  padding: 5px;
+  margin-top: 2px;
+}
+.dropdown.open { display: block; }
+
+.dd-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text);
+  padding: 7px 12px;
+  cursor: pointer;
+  border-radius: 5px;
+  text-align: left;
+  transition: var(--tr);
+}
+.dd-item:hover { background: var(--cream); color: var(--accent); }
+.dd-item i { width: 14px; text-align: center; color: var(--rose2); font-size: 11px; }
+.dd-sep { height: 1px; background: var(--cream3); margin: 4px 8px; }
+
+.menu-right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+
+.lang-btn {
+  background: none;
+  border: 1px solid var(--rose);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: var(--tr);
+}
+.lang-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(139,94,82,.08); }
+.lang-btn:hover  { border-color: var(--accent); color: var(--accent); }
+
+/* ═══════════════════════════════════════════════════════════
+   OPTS BAR (dynamic tool options)
+═══════════════════════════════════════════════════════════ */
+#optsbar {
+  grid-area: optsbar;
+  background: var(--cream);
+  border-bottom: 1px solid var(--rose);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  overflow: hidden;
+}
+
+.opt-group { display: flex; align-items: center; gap: 6px; }
+.opt-sep   { width: 1px; height: 18px; background: var(--rose); flex-shrink: 0; }
+.opt-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.opt-slider {
+  -webkit-appearance: none;
+  width: 80px; height: 3px;
+  border-radius: 2px;
+  background: var(--rose);
+  outline: none;
+  cursor: pointer;
+}
+.opt-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px; height: 11px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--white);
+  box-shadow: 0 1px 4px rgba(44,31,26,.2);
+  cursor: pointer;
+}
+
+.opt-num {
+  width: 42px;
+  background: var(--cream2);
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 6px;
+  outline: none;
+}
+.opt-num:focus { border-color: var(--accent); }
+
+.opt-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  min-width: 24px;
+  text-align: right;
+}
+
+.opt-select {
+  background: var(--cream2);
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  padding: 3px 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Color input in opts */
+.opt-color {
+  width: 24px; height: 24px;
+  border: 1.5px solid var(--rose);
+  border-radius: 5px;
+  cursor: pointer;
+  padding: 2px;
+  background: var(--white);
+}
+
+.opt-icon-btn {
+  width: 26px; height: 26px;
+  background: none;
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--tr);
+}
+.opt-icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.opt-icon-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+/* ═══════════════════════════════════════════════════════════
+   TOOLS PANEL (left vertical)
+═══════════════════════════════════════════════════════════ */
+#toolpanel {
+  grid-area: tools;
+  background: var(--cream);
+  border-right: 1px solid var(--rose);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.tool-btn {
+  width: 36px; height: 36px;
+  background: none;
+  border: 1.5px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text-dim);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px;
+  transition: var(--tr);
+  flex-shrink: 0;
+  position: relative;
+}
+.tool-btn:hover { background: var(--cream2); color: var(--accent); }
+.tool-btn.active {
+  background: rgba(139,94,82,.12);
+  border-color: var(--rose2);
+  color: var(--accent);
+}
+.tool-sep { width: 24px; height: 1px; background: var(--rose); margin: 3px 0; flex-shrink: 0; }
+
+.tool-btn[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--text);
+  color: white;
+  font-size: 10.5px;
+  font-family: var(--font);
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  z-index: 600;
+  pointer-events: none;
+}
+
+/* Color swatch in toolpanel */
+#color-swatch-wrap {
+  margin-top: auto;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+#fg-color, #bg-color {
+  width: 22px; height: 22px;
+  border-radius: 4px;
+  border: 1.5px solid var(--rose);
+  cursor: pointer;
+  padding: 1px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   CANVAS AREA
+═══════════════════════════════════════════════════════════ */
+#canvas-area {
+  grid-area: canvas;
+  background: var(--cream3);
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#canvas-viewport {
+  width: 100%; height: 100%;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(45deg, #ccc5be 25%, transparent 25%),
+    linear-gradient(-45deg, #ccc5be 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #ccc5be 75%),
+    linear-gradient(-45deg, transparent 75%, #ccc5be 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: #d4ccc5;
+  touch-action: none;
+}
+
+#canvas-wrap {
+  position: relative;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-lg);
+}
+
+#main-canvas, #overlay-canvas, #grid-canvas {
+  display: block;
+  image-rendering: pixelated;
+  position: absolute;
+  top: 0; left: 0;
+}
+
+#main-canvas  { position: relative; }
+#overlay-canvas, #grid-canvas { pointer-events: none; }
+
+.zoom-badge {
+  position: absolute;
+  bottom: 8px; right: 8px;
+  background: rgba(44,31,26,.55);
+  color: rgba(253,250,248,.85);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.coords-badge {
+  position: absolute;
+  bottom: 8px; left: 8px;
+  background: rgba(44,31,26,.55);
+  color: rgba(253,250,248,.85);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   METADATA PANEL
+═══════════════════════════════════════════════════════════ */
+#meta-panel {
+  grid-area: meta;
+  background: var(--cream);
+  border-top: 1px solid var(--rose);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.meta-field { display: flex; align-items: center; gap: 5px; }
+.meta-label { font-size: 10px; font-weight: 500; color: var(--text-faint); white-space: nowrap; }
+
+.meta-input {
+  background: var(--cream2);
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  padding: 3px 7px;
+  outline: none;
+  transition: var(--tr);
+}
+.meta-input:focus { border-color: var(--accent); }
+
+.meta-text { width: 180px; }
+.meta-scene { width: 46px; }
+.meta-focal { width: 52px; }
+.meta-shot  { width: 100px; }
+
+.meta-sep { width: 1px; height: 20px; background: var(--rose); flex-shrink: 0; }
+
+/* ═══════════════════════════════════════════════════════════
+   LAYERS PANEL (right)
+═══════════════════════════════════════════════════════════ */
+#layers-panel {
+  grid-area: layers;
+  background: var(--cream);
+  border-left: 1px solid var(--rose);
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  padding: 5px 8px;
+  background: var(--cream2);
+  border-bottom: 1px solid var(--rose);
+  flex-shrink: 0;
+  gap: 5px;
+}
+.panel-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  flex: 1;
+}
+
+.icon-btn {
+  width: 20px; height: 20px;
+  background: var(--white);
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  font-size: 9px;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: var(--tr);
+}
+.icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.icon-btn.danger:hover { border-color: #cc5555; color: #cc5555; }
+
+#layer-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.layer-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: var(--tr);
+}
+.layer-item:hover   { background: var(--cream2); }
+.layer-item.active  { background: rgba(139,94,82,.1); }
+
+.layer-vis {
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  width: 13px;
+  flex-shrink: 0;
+}
+.layer-vis.hidden { opacity: .3; }
+
+.layer-thumb-wrap {
+  width: 32px; height: 22px;
+  border: 1px solid var(--rose);
+  border-radius: 3px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+}
+.layer-thumb-wrap canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+
+.layer-name {
+  flex: 1;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-opacity {
+  -webkit-appearance: none;
+  width: 36px; height: 2px;
+  background: var(--rose);
+  border-radius: 1px;
+  outline: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.layer-opacity::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 1px solid var(--white);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   TIMELINE
+═══════════════════════════════════════════════════════════ */
+#timeline {
+  grid-area: timeline;
+  background: var(--cream);
+  border-top: 1px solid var(--rose);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.tl-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--rose);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.tl-btn {
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 9px;
+  background: var(--white);
+  border: 1px solid var(--rose);
+  border-radius: 5px;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  transition: var(--tr);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tl-btn:hover      { border-color: var(--accent); color: var(--accent); }
+.tl-btn.play       { background: var(--accent); border-color: var(--accent); color: white; }
+.tl-btn.play:hover { background: var(--accent2); }
+.tl-btn.active     { background: var(--accent); border-color: var(--accent); color: white; }
+
+.tl-num {
+  width: 44px;
+  background: var(--cream2);
+  border: 1px solid var(--rose);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 5px;
+  outline: none;
+  text-align: center;
+}
+.tl-num:focus { border-color: var(--accent); }
+
+.tl-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  flex-shrink: 0;
+}
+
+.tl-sep { width: 1px; height: 16px; background: var(--rose); flex-shrink: 0; }
+
+#frame-counter {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.tl-strip {
+  display: flex;
+  gap: 5px;
+  padding: 5px 10px;
+  overflow-x: auto;
+  flex: 1;
+  align-items: center;
+}
+
+.frame-thumb {
+  flex-shrink: 0;
+  width: 60px; height: 42px;
+  border: 2px solid var(--rose);
+  border-radius: 5px;
+  background: repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 8px 8px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: var(--tr);
+}
+.frame-thumb:hover  { border-color: var(--rose2); }
+.frame-thumb.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(139,94,82,.25); }
+.frame-thumb canvas { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+
+.frame-num {
+  position: absolute;
+  bottom: 0; right: 0;
+  background: rgba(44,31,26,.65);
+  color: rgba(253,250,248,.9);
+  font-size: 8px;
+  font-family: var(--mono);
+  font-weight: 500;
+  padding: 0 2px 0 3px;
+  border-radius: 3px 0 0 0;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════════════════ */
+.modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(44,31,26,.45);
+  backdrop-filter: blur(3px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: var(--white);
+  border: 1px solid var(--rose);
+  border-radius: var(--radius-lg);
+  min-width: 320px;
+  max-width: 90vw;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 16px;
+  background: var(--cream);
+  border-bottom: 1px solid var(--rose);
+}
+.modal-title { font-size: 13px; font-weight: 600; color: var(--text); }
+.modal-close {
+  background: none; border: none; color: var(--text-dim); font-size: 15px;
+  cursor: pointer; transition: var(--tr); padding: 0 2px;
+}
+.modal-close:hover { color: var(--accent); }
+
+.modal-body { padding: 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.field-row  { display: flex; align-items: center; gap: 10px; }
+.field-label { width: 110px; font-size: 11.5px; color: var(--text-dim); font-weight: 500; flex-shrink: 0; }
+.field-input {
+  flex: 1;
+  background: var(--cream);
+  border: 1px solid var(--rose);
+  border-radius: 5px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 6px 10px;
+  outline: none;
+  transition: var(--tr);
+}
+.field-input:focus { border-color: var(--accent); }
+
+.field-row-grid {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.preset-btn {
+  padding: 4px 10px;
+  background: var(--cream2);
+  border: 1px solid var(--rose);
+  border-radius: 5px;
+  font-size: 11px;
+  font-family: var(--mono);
+  cursor: pointer;
+  transition: var(--tr);
+  color: var(--text-dim);
+}
+.preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.modal-footer {
+  display: flex; gap: 8px; justify-content: flex-end;
+  padding: 11px 16px; border-top: 1px solid var(--rose);
+}
+.btn-primary {
+  background: var(--accent); border: none; border-radius: 5px;
+  color: white; font-family: var(--font); font-size: 12px; font-weight: 600;
+  padding: 7px 18px; cursor: pointer; transition: var(--tr);
+}
+.btn-primary:hover { background: var(--accent2); }
+.btn-secondary {
+  background: none; border: 1px solid var(--rose); border-radius: 5px;
+  color: var(--text-dim); font-family: var(--font); font-size: 12px; font-weight: 500;
+  padding: 7px 14px; cursor: pointer; transition: var(--tr);
+}
+.btn-secondary:hover { border-color: var(--text-dim); color: var(--text); }
+
+/* About modal */
+.about-logo { font-size: 26px; font-weight: 700; color: var(--accent); margin-bottom: 4px; letter-spacing: .04em; }
+.about-sub  { font-size: 12px; color: var(--text-dim); line-height: 1.7; }
+.about-lic  { font-size: 10px; color: var(--text-faint); font-family: var(--mono); margin-top: 10px; }
+
+/* Toast */
+#toast-wrap {
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+  z-index: 2000; display: flex; flex-direction: column; gap: 5px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--text); color: white;
+  font-size: 11.5px; font-weight: 500;
+  padding: 7px 14px; border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg); animation: toastIn .18s ease;
+  transition: opacity .25s;
+}
+@keyframes toastIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+/* Empty state */
+#empty-state {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: var(--text-faint); z-index: 1;
+}
+#empty-state h2 { font-size: 18px; font-weight: 300; color: var(--text-dim); }
+#empty-state p  { font-size: 12px; }
+.empty-btn {
+  background: var(--accent); border: none; border-radius: 6px;
+  color: white; font-family: var(--font); font-size: 12.5px; font-weight: 600;
+  padding: 9px 22px; cursor: pointer; transition: var(--tr); margin-top: 4px;
+}
+.empty-btn:hover { background: var(--accent2); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ MENU BAR ═══════════════════════════════════ -->
+<div id="menubar">
+  <div class="app-brand"><div class="brand-dot"></div>Ztoryboard</div>
+  <div style="display:flex;align-items:center;gap:5px;margin-left:8px;border-left:1px solid var(--rose);padding-left:10px">
+    <span style="font-size:10px;font-weight:500;color:var(--text-faint);white-space:nowrap" data-i18n="label_pname">Proyecto:</span>
+    <input type="text" id="project-name-input" placeholder="Sin título"
+      style="background:var(--cream2);border:1px solid var(--rose);border-radius:4px;color:var(--text);font-family:var(--font);font-size:12px;font-weight:500;padding:2px 8px;outline:none;width:160px;height:22px;transition:border-color .14s"
+      oninput="ZB.onProjectNameInput()"
+      onfocus="this.style.borderColor='var(--accent)'"
+      onblur="this.style.borderColor='var(--rose)'">
+  </div>
+
+  <!-- File -->
+  <div class="menu-item">
+    <button class="menu-btn" onclick="ZB.toggleMenu(this)" data-i18n="m_file">Archivo</button>
+    <div class="dropdown">
+      <button class="dd-item" onclick="ZB.newProject()"><i class="fa fa-plus"></i><span data-i18n="m_new">Proyecto nuevo...</span></button>
+      <button class="dd-item" onclick="ZB.openProject()"><i class="fa fa-folder-open"></i><span data-i18n="m_open">Abrir proyecto (.xml)...</span></button>
+      <div class="dd-sep"></div>
+      <button class="dd-item" onclick="ZB.saveProject()"><i class="fa fa-save"></i><span data-i18n="m_save">Guardar proyecto</span></button>
+      <button class="dd-item" onclick="ZB.closeProject()"><i class="fa fa-times"></i><span data-i18n="m_close">Cerrar proyecto</span></button>
+      <div class="dd-sep"></div>
+      <button class="dd-item" onclick="ZB.saveFramePNG()"><i class="fa fa-image"></i><span data-i18n="m_save_frame">Guardar frame como PNG</span></button>
+      <button class="dd-item" onclick="ZB.saveAllPNG()"><i class="fa fa-images"></i><span data-i18n="m_save_all">Exportar secuencia PNG</span></button>
+      <div class="dd-sep"></div>
+      <button class="dd-item" onclick="ZB.importImageAsLayer()"><i class="fa fa-file-import"></i><span data-i18n="m_import_img">Importar imagen como capa</span></button>
+    </div>
+  </div>
+
+  <!-- Edit -->
+  <div class="menu-item">
+    <button class="menu-btn" onclick="ZB.toggleMenu(this)" data-i18n="m_edit">Editar</button>
+    <div class="dropdown">
+      <button class="dd-item" onclick="ZB.editUndo()"><i class="fa fa-undo"></i><span data-i18n="m_undo">Deshacer</span><small style="margin-left:auto;color:var(--text-faint)">Ctrl+Z</small></button>
+      <button class="dd-item" onclick="ZB.editRedo()"><i class="fa fa-redo"></i><span data-i18n="m_redo">Rehacer</span><small style="margin-left:auto;color:var(--text-faint)">Ctrl+Y</small></button>
+      <div class="dd-sep"></div>
+      <button class="dd-item" onclick="ZB.editCopy()"><i class="fa fa-copy"></i><span data-i18n="m_copy">Copiar</span></button>
+      <button class="dd-item" onclick="ZB.editPaste()"><i class="fa fa-paste"></i><span data-i18n="m_paste">Pegar</span></button>
+      <button class="dd-item" onclick="ZB.editCut()"><i class="fa fa-cut"></i><span data-i18n="m_cut">Recortar</span></button>
+      <div class="dd-sep"></div>
+      <button class="dd-item" onclick="ZB.deselect()"><i class="fa fa-times-circle"></i><span data-i18n="m_deselect">Deseleccionar</span><small style="margin-left:auto;color:var(--text-faint)">Escape</small></button>
+    </div>
+  </div>
+
+  <!-- About -->
+  <div class="menu-item">
+    <button class="menu-btn" onclick="ZB.toggleMenu(this)" data-i18n="m_options">Opciones</button>
+    <div class="dropdown">
+      <button class="dd-item" onclick="ZB.generateStoryboard()"><i class="fa fa-print"></i><span data-i18n="m_gen_sb">Generar Storyboard</span><small style="margin-left:auto;color:var(--text-faint)">Ctrl+Shift+G</small></button>
+    </div>
+  </div>
+  <button class="menu-btn" onclick="ZB.showAbout()" data-i18n="m_about">Acerca de</button>
+
+  <div class="menu-right">
+    <button class="lang-btn active" id="btn-es" onclick="ZB.setLang('es')">ES</button>
+    <button class="lang-btn" id="btn-en" onclick="ZB.setLang('en')">EN</button>
+  </div>
+</div>
+
+<!-- Hidden file inputs -->
+<input type="file" id="xml-input" accept=".xml" style="display:none">
+<input type="file" id="img-input" accept="image/*" style="display:none">
+<input type="color" id="color-picker-hidden" style="display:none">
+
+<!-- ═══════════════ OPTS BAR ════════════════════════════════════ -->
+<div id="optsbar">
+  <!-- Pencil / Brush / Eraser options -->
+  <div class="opt-group" id="opts-paint">
+    <span class="opt-label" data-i18n="opt_size">Tamaño</span>
+    <input type="range" class="opt-slider" id="opt-size" min="1" max="80" value="6" oninput="ZB.updateToolOpt()">
+    <span class="opt-val" id="opt-size-val">6</span>
+    <input type="number" class="opt-num" id="opt-size-num" min="1" max="80" value="6">
+    <div class="opt-sep"></div>
+    <span class="opt-label" data-i18n="opt_opacity">Opacidad</span>
+    <input type="range" class="opt-slider" id="opt-opacity" min="1" max="100" value="100" oninput="ZB.updateToolOpt()">
+    <span class="opt-val" id="opt-opacity-val">100</span>
+    <div class="opt-sep"></div>
+    <span class="opt-label" data-i18n="opt_hardness">Dureza</span>
+    <input type="range" class="opt-slider" id="opt-hardness" min="1" max="100" value="80" oninput="ZB.updateToolOpt()">
+    <span class="opt-val" id="opt-hardness-val">80</span>
+  </div>
+
+  <!-- Fill options -->
+  <div class="opt-group" id="opts-fill" style="display:none">
+    <span class="opt-label" data-i18n="opt_tolerance">Tolerancia</span>
+    <input type="range" class="opt-slider" id="opt-tolerance" min="0" max="100" value="30" oninput="ZB.updateToolOpt()">
+    <span class="opt-val" id="opt-tolerance-val">30</span>
+  </div>
+
+  <!-- Selection options -->
+  <div class="opt-group" id="opts-sel" style="display:none">
+    <span class="opt-label" data-i18n="opt_sel_mode">Modo</span>
+    <div style="display:flex;gap:3px">
+      <button class="opt-icon-btn active" id="sel-mode-new"   onclick="ZB.setSelMode('new')"  title="Nueva">  <i class="fa fa-square"></i></button>
+      <button class="opt-icon-btn"        id="sel-mode-add"   onclick="ZB.setSelMode('add')"  title="Añadir"> <i class="fa fa-plus-square"></i></button>
+      <button class="opt-icon-btn"        id="sel-mode-sub"   onclick="ZB.setSelMode('sub')"  title="Restar"> <i class="fa fa-minus-square"></i></button>
+    </div>
+  </div>
+
+  <!-- Text options -->
+  <div class="opt-group" id="opts-text" style="display:none">
+    <span class="opt-label" data-i18n="opt_font">Fuente</span>
+    <select class="opt-select" id="opt-font" onchange="ZB.updateTextLayer()">
+      <option>Arial</option><option>Georgia</option><option>Courier New</option>
+      <option>Times New Roman</option><option>Verdana</option><option>Impact</option>
+    </select>
+    <span class="opt-label" data-i18n="opt_font_size">Tam.</span>
+    <input type="number" class="opt-num" id="opt-font-size" value="20" min="6" max="200" style="width:48px" oninput="ZB.updateTextLayer()">
+    <input type="color" class="opt-color" id="opt-text-color" value="#2C1F1A" onchange="ZB.updateTextLayer()">
+    <div class="opt-sep"></div>
+    <button class="opt-icon-btn" onclick="ZB.editTextLayer()" id="btn-edit-text"
+      title="Editar texto" style="width:auto;padding:0 8px;font-size:11px;gap:4px">
+      <i class="fa fa-edit"></i> <span data-i18n="btn_edit_text">Editar texto</span>
+    </button>
+  </div>
+
+  <!-- Rotate options -->
+  <div class="opt-group" id="opts-rotate" style="display:none">
+    <span class="opt-label" data-i18n="opt_angle">Ángulo acumulado</span>
+    <span id="rotate-deg-display" style="font-family:var(--mono);font-size:11px;color:var(--accent);min-width:42px;text-align:right;font-weight:600">0°</span>
+    <div class="opt-sep"></div>
+    <div style="display:flex;gap:3px">
+      <button class="opt-icon-btn" onclick="ZB.rotateLayer(-5)"  title="-5°">-5°</button>
+      <button class="opt-icon-btn" onclick="ZB.rotateLayer(5)"   title="+5°">+5°</button>
+      <button class="opt-icon-btn" onclick="ZB.rotateLayer(-90)" title="-90°"><i class="fa fa-undo"></i></button>
+      <button class="opt-icon-btn" onclick="ZB.rotateLayer(90)"  title="+90°"><i class="fa fa-redo"></i></button>
+    </div>
+  </div>
+
+  <!-- Color + zoom always visible -->
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+    <div class="opt-sep"></div>
+    <span class="opt-label" data-i18n="opt_color">Color</span>
+    <input type="color" class="opt-color" id="opt-color" value="#2C1F1A"
+      oninput="ZB.previewColor(this.value)" onchange="ZB.setColor(this.value)">
+    <div id="recent-colors" style="display:flex;gap:3px;max-width:100px;overflow:hidden"></div>
+    <div class="opt-sep"></div>
+    <span class="opt-label">Zoom</span>
+    <button class="opt-icon-btn" onclick="ZB.zoom(-1)">−</button>
+    <span id="zoom-label" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);min-width:36px;text-align:center">100%</span>
+    <button class="opt-icon-btn" onclick="ZB.zoom(1)">+</button>
+    <button class="opt-icon-btn" onclick="ZB.zoom(0)" style="width:auto;padding:0 6px;font-size:10px" data-i18n="btn_fit">Ajustar</button>
+    <div class="opt-sep"></div>
+    <button class="opt-icon-btn" id="grid-btn" onclick="ZB.toggleGrid()" title="Cuadrícula"><i class="fa fa-border-all"></i></button>
+  </div>
+</div>
+
+<!-- ═══════════════ TOOLS PANEL ═════════════════════════════════ -->
+<div id="toolpanel">
+  <button class="tool-btn"        id="tool-pencil"  data-tool="pencil"  onclick="ZB.setTool('pencil')"  title="Lápiz"><i class="fa fa-pencil-alt"></i></button>
+  <button class="tool-btn active" id="tool-brush"   data-tool="brush"   onclick="ZB.setTool('brush')"   title="Pincel"><i class="fa fa-paint-brush"></i></button>
+  <button class="tool-btn"        id="tool-eraser"  data-tool="eraser"  onclick="ZB.setTool('eraser')"  title="Borrador"><i class="fa fa-eraser"></i></button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn"        id="tool-fill"    data-tool="fill"    onclick="ZB.setTool('fill')"    title="Relleno"><i class="fa fa-fill-drip"></i></button>
+  <button class="tool-btn"        id="tool-eye"     data-tool="eye"     onclick="ZB.setTool('eye')"     title="Cuentagotas"><i class="fa fa-eye-dropper"></i></button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn"        id="tool-move"    data-tool="move"    onclick="ZB.setTool('move')"    title="Mover"><i class="fa fa-arrows-alt"></i></button>
+  <button class="tool-btn"        id="tool-rotate"  data-tool="rotate"  onclick="ZB.setTool('rotate')"  title="Rotar"><i class="fa fa-sync-alt"></i></button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn"        id="tool-lasso"   data-tool="lasso"   onclick="ZB.setTool('lasso')"   title="Lazo"><i class="fa fa-draw-polygon"></i></button>
+  <button class="tool-btn"        id="tool-rect-sel" data-tool="rect-sel" onclick="ZB.setTool('rect-sel')" title="Sel. rectangular"><i class="fa fa-vector-square"></i></button>
+  <button class="tool-btn"        id="tool-ell-sel"  data-tool="ell-sel"  onclick="ZB.setTool('ell-sel')"  title="Sel. elíptica"><i class="far fa-circle"></i></button>
+  <div class="tool-sep"></div>
+  <button class="tool-btn"        id="tool-text"    data-tool="text"    onclick="ZB.setTool('text')"    title="Texto"><i class="fa fa-font"></i></button>
+
+
+  <!-- Color swatch -->
+  <div id="color-swatch-wrap">
+    <input type="color" id="fg-color" value="#2C1F1A"
+      oninput="ZB.previewColor(this.value)" onchange="ZB.setColor(this.value)" title="Color primario">
+  </div>
+</div>
+
+<!-- ═══════════════ CANVAS AREA ══════════════════════════════════ -->
+<div id="canvas-area">
+  <div id="empty-state">
+    <div style="font-size:32px">🎬</div>
+    <h2 data-i18n="empty_title">Bienvenido a Ztoryboard</h2>
+    <p data-i18n="empty_sub">Crea o abre un proyecto para comenzar</p>
+    <button class="empty-btn" onclick="ZB.newProject()" data-i18n="btn_new_project">Nuevo proyecto</button>
+  </div>
+  <div id="canvas-viewport" style="display:none">
+    <div id="canvas-wrap">
+      <canvas id="main-canvas"></canvas>
+      <canvas id="overlay-canvas"></canvas>
+      <canvas id="grid-canvas" style="display:none"></canvas>
+    </div>
+  </div>
+  <div class="zoom-badge" id="zoom-badge" style="display:none">100%</div>
+  <div class="coords-badge" id="coords-badge" style="display:none">—</div>
+</div>
+
+<!-- ═══════════════ META PANEL ═══════════════════════════════════ -->
+<div id="meta-panel">
+  <div class="meta-field">
+    <span class="meta-label" data-i18n="meta_desc">Descripción</span>
+    <input type="text" class="meta-input meta-text" id="meta-desc" data-i18n-ph="meta_desc_ph" placeholder="Descripción del cuadro..." oninput="ZB.saveMeta()">
+  </div>
+  <div class="meta-sep"></div>
+  <div class="meta-field">
+    <span class="meta-label" data-i18n="meta_scene">Escena</span>
+    <input type="number" class="meta-input meta-scene" id="meta-scene" value="1" min="1" oninput="ZB.saveMeta()">
+  </div>
+  <div class="meta-sep"></div>
+  <div class="meta-field">
+    <span class="meta-label" data-i18n="meta_focal">Focal</span>
+    <input type="number" class="meta-input meta-focal" id="meta-focal" placeholder="35" min="1" max="2000" oninput="ZB.saveMeta()">
+    <span class="meta-label">mm</span>
+  </div>
+  <div class="meta-sep"></div>
+  <div class="meta-field">
+    <span class="meta-label" data-i18n="meta_shot">Tipo plano</span>
+    <select class="meta-input meta-shot" id="meta-shot" onchange="ZB.saveMeta()">
+      <option value="">—</option>
+      <option data-i18n="shot_cu">Primer plano</option>
+      <option data-i18n="shot_ms">Plano medio</option>
+      <option data-i18n="shot_ws">Plano general</option>
+      <option data-i18n="shot_ew">Plano abierto</option>
+      <option data-i18n="shot_cu_x">Primerísimo plano</option>
+      <option data-i18n="shot_ov">Por encima del hombro</option>
+      <option data-i18n="shot_pov">Punto de vista</option>
+      <option data-i18n="shot_bird">Plano picado</option>
+      <option data-i18n="shot_low">Plano contrapicado</option>
+    </select>
+  </div>
+</div>
+
+<!-- ═══════════════ LAYERS PANEL ═════════════════════════════════ -->
+<div id="layers-panel">
+  <div class="panel-header">
+    <span class="panel-title" data-i18n="p_layers">Capas</span>
+    <button class="icon-btn" onclick="ZB.moveLayerUp()"   title="Subir capa"><i class="fa fa-arrow-up"></i></button>
+    <button class="icon-btn" onclick="ZB.moveLayerDown()" title="Bajar capa"><i class="fa fa-arrow-down"></i></button>
+    <button class="icon-btn" id="btn-add-layer"   onclick="ZB.addLayer()"  title="Nueva capa"><i class="fa fa-plus"></i></button>
+    <button class="icon-btn" id="btn-dup-layer"   onclick="ZB.dupLayer()"  title="Duplicar"><i class="fa fa-copy"></i></button>
+    <button class="icon-btn danger" id="btn-del-layer" onclick="ZB.delLayer()"  title="Eliminar"><i class="fa fa-trash"></i></button>
+  </div>
+  <div id="layer-list"></div>
+</div>
+
+<!-- ═══════════════ TIMELINE ═════════════════════════════════════ -->
+<div id="timeline">
+  <div class="tl-controls">
+    <button class="tl-btn play" id="btn-play" onclick="ZB.togglePlay()"><i class="fa fa-play"></i> <span data-i18n="btn_play">Play</span></button>
+    <div class="tl-sep"></div>
+    <span class="tl-label" data-i18n="tl_interval">Intervalo</span>
+    <input type="number" class="tl-num" id="tl-interval" value="2" min="0.1" max="30" step="0.1">
+    <span class="tl-label">s</span>
+    <div class="tl-sep"></div>
+    <button class="tl-btn" onclick="ZB.addFrame()"><i class="fa fa-plus"></i> <span data-i18n="btn_frame">Frame</span></button>
+    <button class="tl-btn" onclick="ZB.copyFrame()"><i class="fa fa-copy"></i></button>
+    <button class="tl-btn" onclick="ZB.delFrame()" style="border-color:var(--rose2);color:var(--rose2)"><i class="fa fa-trash"></i></button>
+    <div class="tl-sep"></div>
+    <span id="frame-counter" class="tl-label">1/1</span>
+  </div>
+  <div class="tl-strip" id="tl-strip"></div>
+</div>
+
+<!-- ═══════════════ MODALS ════════════════════════════════════════ -->
+
+<!-- New Project Modal -->
+<div class="modal-overlay" id="modal-new">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" data-i18n="modal_new">Nuevo proyecto</span>
+      <button class="modal-close" onclick="ZB.closeModal('modal-new')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row">
+        <span class="field-label" data-i18n="f_width">Ancho (px)</span>
+        <input class="field-input" type="number" id="new-w" value="1920" min="1" max="4096">
+      </div>
+      <div class="field-row">
+        <span class="field-label" data-i18n="f_height">Alto (px)</span>
+        <input class="field-input" type="number" id="new-h" value="1080" min="1" max="4096">
+      </div>
+      <div class="field-row">
+        <span class="field-label" data-i18n="f_presets">Presets</span>
+        <div class="field-row-grid">
+          <button class="preset-btn" onclick="ZB.setRes(1920,1080)">1920×1080</button>
+          <button class="preset-btn" onclick="ZB.setRes(1280,720)">1280×720</button>
+          <button class="preset-btn" onclick="ZB.setRes(640,480)">640×480</button>
+          <button class="preset-btn" onclick="ZB.setRes(320,240)">320×240</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="ZB.closeModal('modal-new')" data-i18n="btn_cancel">Cancelar</button>
+      <button class="btn-primary"   onclick="ZB.confirmNew()" data-i18n="btn_create">Crear</button>
+    </div>
+  </div>
+</div>
+
+<!-- About Modal -->
+<div class="modal-overlay" id="modal-about">
+  <div class="modal" style="min-width:320px">
+    <div class="modal-header">
+      <span class="modal-title" data-i18n="m_about">Acerca de</span>
+      <button class="modal-close" onclick="ZB.closeModal('modal-about')">✕</button>
+    </div>
+    <div class="modal-body" style="align-items:center;text-align:center">
+      <div style="font-size:30px">🎬</div>
+      <div class="about-logo">Ztoryboard</div>
+      <div class="about-sub">
+        <div data-i18n="about_design">Diseñado por Felipe Esquivel</div>
+        <div data-i18n="about_code">Creado por Claude</div>
+      </div>
+      <div class="about-lic">GNU General Public License, 2026</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="ZB.closeModal('modal-about')" data-i18n="btn_close">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-wrap"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   ZTORYBOARD — Main Application
+══════════════════════════════════════════════════════════════ */
+const ZB = (() => {
+'use strict';
+
+// ─── i18n ─────────────────────────────────────────────────────────────────
+const STR = {
+  es: {
+    m_file:'Archivo', m_edit:'Editar', label_pname:'Proyecto:', m_options:'Opciones', m_gen_sb:'Generar Storyboard', m_about:'Acerca de',
+    m_new:'Proyecto nuevo...', m_open:'Abrir proyecto (.xml)...', m_save:'Guardar proyecto',
+    m_close:'Cerrar proyecto', m_save_frame:'Guardar frame como PNG',
+    m_save_all:'Exportar secuencia PNG', m_import_img:'Importar imagen como capa',
+    m_undo:'Deshacer', m_redo:'Rehacer', m_copy:'Copiar', m_paste:'Pegar', m_cut:'Recortar', m_deselect:'Deseleccionar',
+    p_layers:'Capas',
+    opt_size:'Tamaño', opt_opacity:'Opacidad', opt_hardness:'Dureza',
+    opt_tolerance:'Tolerancia', opt_sel_mode:'Modo', opt_font:'Fuente',
+    opt_font_size:'Tam.', opt_color:'Color', opt_angle:'Ángulo',
+    btn_fit:'Ajustar', btn_new_project:'Nuevo proyecto',
+    btn_play:'Play', btn_stop:'Stop', btn_frame:'Frame',
+    btn_cancel:'Cancelar', btn_create:'Crear', btn_close:'Cerrar',
+    modal_new:'Nuevo proyecto',
+    f_width:'Ancho (px)', f_height:'Alto (px)', f_presets:'Presets',
+    meta_desc:'Descripción', meta_scene:'Escena', meta_focal:'Focal',
+    meta_shot:'Tipo plano', meta_desc_ph:'Descripción del cuadro...',
+    tl_interval:'Intervalo',
+    shot_cu:'Primer plano', shot_ms:'Plano medio', shot_ws:'Plano general',
+    shot_ew:'Plano abierto', shot_cu_x:'Primerísimo plano',
+    shot_ov:'Por encima del hombro', shot_pov:'Punto de vista',
+    shot_bird:'Plano picado', shot_low:'Plano contrapicado',
+    empty_title:'Bienvenido a Ztoryboard',
+    empty_sub:'Crea o abre un proyecto para comenzar',
+    about_design:'Diseñado por Felipe Esquivel', about_code:'Creado por Claude',
+    toast_saved:'✓ Proyecto guardado', toast_loaded:'✓ Proyecto cargado',
+    toast_no_project:'No hay proyecto abierto',
+    toast_copied:'Copiado', toast_pasted:'Pegado',
+    'tip-pencil':'Lápiz', 'tip-brush':'Pincel', 'tip-eraser':'Borrador',
+    'tip-fill':'Relleno', 'tip-eye':'Cuentagotas', 'tip-move':'Mover',
+    'tip-rotate':'Rotar', 'tip-lasso':'Lazo', 'tip-rect-sel':'Sel. rectangular',
+    'tip-ell-sel':'Sel. elíptica', 'tip-text':'Texto', 'tip-crop':'Recortar', btn_edit_text:'Editar texto',
+  },
+  en: {
+    m_file:'File', m_edit:'Edit', label_pname:'Project:', m_options:'Options', m_gen_sb:'Generate Storyboard', m_about:'About',
+    m_new:'New project...', m_open:'Open project (.xml)...', m_save:'Save project',
+    m_close:'Close project', m_save_frame:'Save frame as PNG',
+    m_save_all:'Export PNG sequence', m_import_img:'Import image as layer',
+    m_undo:'Undo', m_redo:'Redo', m_copy:'Copy', m_paste:'Paste', m_cut:'Cut', m_deselect:'Deselect',
+    p_layers:'Layers',
+    opt_size:'Size', opt_opacity:'Opacity', opt_hardness:'Hardness',
+    opt_tolerance:'Tolerance', opt_sel_mode:'Mode', opt_font:'Font',
+    opt_font_size:'Size', opt_color:'Color', opt_angle:'Angle',
+    btn_fit:'Fit', btn_new_project:'New project',
+    btn_play:'Play', btn_stop:'Stop', btn_frame:'Frame',
+    btn_cancel:'Cancel', btn_create:'Create', btn_close:'Close',
+    modal_new:'New project',
+    f_width:'Width (px)', f_height:'Height (px)', f_presets:'Presets',
+    meta_desc:'Description', meta_scene:'Scene', meta_focal:'Focal',
+    meta_shot:'Shot type', meta_desc_ph:'Frame description...',
+    tl_interval:'Interval',
+    shot_cu:'Close-up', shot_ms:'Medium shot', shot_ws:'Wide shot',
+    shot_ew:'Extreme wide', shot_cu_x:'Extreme close-up',
+    shot_ov:'Over the shoulder', shot_pov:'Point of view',
+    shot_bird:'Bird\'s eye', shot_low:'Low angle',
+    empty_title:'Welcome to Ztoryboard',
+    empty_sub:'Create or open a project to begin',
+    about_design:'Designed by Felipe Esquivel', about_code:'Created by Claude',
+    toast_saved:'✓ Project saved', toast_loaded:'✓ Project loaded',
+    toast_no_project:'No project open',
+    toast_copied:'Copied', toast_pasted:'Pasted',
+    'tip-pencil':'Pencil', 'tip-brush':'Brush', 'tip-eraser':'Eraser',
+    'tip-fill':'Fill', 'tip-eye':'Eyedropper', 'tip-move':'Move',
+    'tip-rotate':'Rotate', 'tip-lasso':'Lasso', 'tip-rect-sel':'Rect select',
+    'tip-ell-sel':'Ellipse select', 'tip-text':'Text', 'tip-crop':'Crop', btn_edit_text:'Edit text',
+  }
+};
+let lang = localStorage.getItem('zb_lang') || 'es';
+const t = k => STR[lang][k] || STR.es[k] || k;
+
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+    el.placeholder = t(el.dataset.i18nPh);
+  });
+  document.querySelectorAll('[data-tool]').forEach(btn => {
+    btn.title = t('tip-' + btn.dataset.tool);
+  });
+  document.getElementById('btn-es').classList.toggle('active', lang === 'es');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  // Repopulate shot select
+  const shotSel = document.getElementById('meta-shot');
+  if (shotSel) {
+    Array.from(shotSel.options).forEach(opt => {
+      if (opt.dataset.i18n) opt.text = t(opt.dataset.i18n);
+    });
+  }
+}
+
+// ─── State ────────────────────────────────────────────────────────────────
+let project = null; // { w, h, frames[] }
+// frame = { id, meta: {desc,scene,focal,shot}, layers[] }
+// layer = { id, name, visible, opacity, canvas, ctx }
+let curFrame = 0;
+let curLayer = 0;
+let currentTool = 'brush';
+let primaryColor = '#2C1F1A';
+let recentColors = ['#F5F0EE','#D4B8B8','#C8A882','#8B5E52','#2C1F1A'];
+let zoomLevel = 1;
+let showGrid = false;
+let isPlaying = false;
+let playTimer = null;
+let clipboard = null;
+let undoStack = []; // per-layer snapshots
+let redoStack = [];
+const MAX_UNDO = 30;
+
+// Drawing state
+let isDrawing = false;
+let lastX = 0, lastY = 0;
+let activePointerId = null;
+let strokeBuffer = [];
+let strokePaintedIdx = 0;
+let scratchCanvas = null, scratchCtx = null;
+let rafPending = false;
+let moveSnapshot = null, moveDX = 0, moveDY = 0, moveStart = null;
+let moveBuf = null, movePad = 0;
+let lassoPoints = [];
+let selStart = null, selEnd = null;
+let selType = 'rect-sel';
+let selection = null; // { type, x, y, w, h, points? }
+let rotateAngle = 0;
+// Incremental rotation state: original snapshot + cumulative angle
+let _rotateOrigin = null; // { frameIdx, layerIdx, imageData }
+let _rotateCumDeg = 0;
+// Text layer tracking: { layerIdx, frameIdx, text, x, y, font, size, color }
+let textLayers = []; // one entry per text-layer
+let activeTextLayer = null; // reference to the textLayers entry being edited
+
+// Canvas refs
+const mainCanvas    = document.getElementById('main-canvas');
+const mainCtx       = mainCanvas.getContext('2d', { willReadFrequently: true });
+const overlayCanvas = document.getElementById('overlay-canvas');
+const overlayCtx    = overlayCanvas.getContext('2d');
+const gridCanvas    = document.getElementById('grid-canvas');
+const gridCtx       = gridCanvas.getContext('2d');
+
+// ─── Project Management ────────────────────────────────────────────────────
+function createLayer(w, h, name) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return { id: Date.now() + Math.random(), name, visible: true, opacity: 1.0,
+           canvas: c, ctx: c.getContext('2d', { willReadFrequently: true }) };
+}
+
+function createFrame(w, h) {
+  return { id: Date.now(), meta: { desc:'', scene:1, focal:'', shot:'' },
+           layers: [createLayer(w, h, t('p_layers') === 'Capas' ? 'Capa 1' : 'Layer 1')] };
+}
+
+function initProject(w, h) {
+  project = { w, h, name: '', frames: [createFrame(w, h)] };
+  curFrame = 0; curLayer = 0;
+  undoStack = []; redoStack = [];
+  selection = null;
+  resizeCanvases(w, h);
+  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('canvas-viewport').style.display = 'flex';
+  document.getElementById('zoom-badge').style.display = 'block';
+  document.getElementById('coords-badge').style.display = 'block';
+  zoom(0);
+  renderAll();
+  renderLayers();
+  renderTimeline();
+  loadMeta();
+}
+
+function resizeCanvases(w, h) {
+  [mainCanvas, overlayCanvas, gridCanvas].forEach(c => {
+    c.width = w; c.height = h;
+    c.style.position = 'absolute';
+    c.style.top = '0'; c.style.left = '0';
+  });
+  document.getElementById('canvas-wrap').style.width  = w + 'px';
+  document.getElementById('canvas-wrap').style.height = h + 'px';
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────
+function renderAll() {
+  renderFrame();
+  renderThumbnailStrip();
+}
+
+function renderFrame() {
+  mainCtx.clearRect(0, 0, project.w, project.h);
+  const frame = project.frames[curFrame];
+  if (!frame) return;
+  for (let i = frame.layers.length - 1; i >= 0; i--) {
+    const ly = frame.layers[i];
+    if (!ly.visible) continue;
+    mainCtx.globalAlpha = ly.opacity;
+    // During move: draw from buffer
+    if (i === curLayer && moveBuf) {
+      mainCtx.drawImage(moveBuf, moveDX - movePad, moveDY - movePad);
+    } else {
+      mainCtx.drawImage(ly.canvas, 0, 0);
+    }
+    mainCtx.globalAlpha = 1;
+  }
+  // Scratch overlay during drawing
+  if (scratchCanvas && isDrawing && ['pencil','brush','eraser'].includes(currentTool)) {
+    if (currentTool === 'eraser') {
+      // eraser preview: show scratch as darkened mask
+    } else {
+      mainCtx.drawImage(scratchCanvas, 0, 0);
+    }
+  }
+  renderOverlay();
+}
+
+function renderOverlay() {
+  const z = zoomLevel;
+  const sw = project.w * z, sh = project.h * z;
+  if (overlayCanvas.width !== sw || overlayCanvas.height !== sh) {
+    overlayCanvas.width = sw; overlayCanvas.height = sh;
+    overlayCanvas.style.width = sw + 'px'; overlayCanvas.style.height = sh + 'px';
+  }
+  overlayCtx.clearRect(0, 0, sw, sh);
+  if (!selection) return;
+  const sel = selection;
+  overlayCtx.save();
+  overlayCtx.scale(z, z);
+  overlayCtx.strokeStyle = '#8B5E52';
+  overlayCtx.lineWidth = 1;
+  overlayCtx.setLineDash([4, 4]);
+  if (sel.type === 'ell-sel') {
+    overlayCtx.beginPath();
+    overlayCtx.ellipse(sel.x + sel.w/2, sel.y + sel.h/2, sel.w/2, sel.h/2, 0, 0, Math.PI*2);
+    overlayCtx.stroke();
+  } else if (sel.type === 'lasso' && sel.points) {
+    overlayCtx.beginPath();
+    overlayCtx.moveTo(sel.points[0].x + .5, sel.points[0].y + .5);
+    sel.points.forEach(p => overlayCtx.lineTo(p.x + .5, p.y + .5));
+    overlayCtx.closePath();
+    overlayCtx.stroke();
+  } else {
+    overlayCtx.strokeRect(sel.x + .5, sel.y + .5, sel.w, sel.h);
+  }
+  overlayCtx.restore();
+  overlayCtx.setLineDash([]);
+}
+
+function renderGrid() {
+  const z = zoomLevel;
+  const sw = project.w * z, sh = project.h * z;
+  if (!showGrid) { gridCanvas.style.display = 'none'; return; }
+  gridCanvas.style.display = 'block';
+  if (gridCanvas.width !== sw || gridCanvas.height !== sh) {
+    gridCanvas.width = sw; gridCanvas.height = sh;
+    gridCanvas.style.width = sw + 'px'; gridCanvas.style.height = sh + 'px';
+  }
+  gridCtx.clearRect(0, 0, sw, sh);
+  if (z < 4) return;
+  gridCtx.strokeStyle = 'rgba(139,94,82,.2)';
+  gridCtx.lineWidth = 1;
+  for (let x = 0; x <= project.w; x++) {
+    const sx = x * z + .5;
+    gridCtx.beginPath(); gridCtx.moveTo(sx, 0); gridCtx.lineTo(sx, sh); gridCtx.stroke();
+  }
+  for (let y = 0; y <= project.h; y++) {
+    const sy = y * z + .5;
+    gridCtx.beginPath(); gridCtx.moveTo(0, sy); gridCtx.lineTo(sw, sy); gridCtx.stroke();
+  }
+}
+
+function renderThumbnailStrip() {
+  if (!project) return;
+  project.frames.forEach((frame, i) => {
+    const el = document.getElementById('tframe-' + i);
+    if (!el) return;
+    const tc = el.querySelector('canvas');
+    if (!tc) return;
+    const tCtx = tc.getContext('2d');
+    tCtx.clearRect(0, 0, tc.width, tc.height);
+    for (let li = frame.layers.length - 1; li >= 0; li--) {
+      if (!frame.layers[li].visible) continue;
+      tCtx.globalAlpha = frame.layers[li].opacity;
+      tCtx.drawImage(frame.layers[li].canvas, 0, 0, tc.width, tc.height);
+      tCtx.globalAlpha = 1;
+    }
+  });
+}
+
+// ─── Layers ───────────────────────────────────────────────────────────────
+function renderLayers() {
+  const list = document.getElementById('layer-list');
+  list.innerHTML = '';
+  if (!project) return;
+  const frame = project.frames[curFrame];
+  if (!frame) return;
+  frame.layers.forEach((ly, i) => {
+    const item = document.createElement('div');
+    item.className = 'layer-item' + (i === curLayer ? ' active' : '');
+    item.onclick = () => {
+      curLayer = i;
+      const entry = textLayers.find(e => e.frameIdx === curFrame && e.layerIdx === i);
+      activeTextLayer = entry || null;
+      renderLayers();
+    };
+
+    const vis = document.createElement('span');
+    vis.className = 'layer-vis' + (ly.visible ? '' : ' hidden');
+    vis.innerHTML = ly.visible ? '<i class="fa fa-eye"></i>' : '<i class="fa fa-eye-slash"></i>';
+    vis.onclick = e => { e.stopPropagation(); ly.visible = !ly.visible; renderLayers(); renderAll(); };
+
+    const th = document.createElement('div');
+    th.className = 'layer-thumb-wrap';
+    const tc = document.createElement('canvas');
+    tc.width = project.w; tc.height = project.h;
+    tc.getContext('2d').drawImage(ly.canvas, 0, 0);
+    th.appendChild(tc);
+
+    const name = document.createElement('span');
+    name.className = 'layer-name';
+    name.textContent = ly.name;
+    name.ondblclick = () => {
+      const newName = prompt(lang === 'es' ? 'Nombre de capa:' : 'Layer name:', ly.name);
+      if (newName !== null) { ly.name = newName; renderLayers(); }
+    };
+
+    const opSlider = document.createElement('input');
+    opSlider.type = 'range'; opSlider.className = 'layer-opacity';
+    opSlider.min = 0; opSlider.max = 100; opSlider.value = Math.round(ly.opacity * 100);
+    opSlider.oninput = e => { ly.opacity = e.target.value / 100; renderAll(); };
+    opSlider.onclick = e => e.stopPropagation();
+
+    item.appendChild(vis); item.appendChild(th); item.appendChild(name); item.appendChild(opSlider);
+    list.appendChild(item);
+  });
+}
+
+function addLayer() {
+  if (!project) return;
+  const frame = project.frames[curFrame];
+  const n = frame.layers.length + 1;
+  const ly = createLayer(project.w, project.h, (lang === 'es' ? 'Capa ' : 'Layer ') + n);
+  frame.layers.unshift(ly);
+  curLayer = 0;
+  renderLayers(); renderAll();
+}
+
+function dupLayer() {
+  if (!project) return;
+  const frame = project.frames[curFrame];
+  const src = frame.layers[curLayer];
+  const clone = createLayer(project.w, project.h, src.name + ' ★');
+  clone.visible = src.visible; clone.opacity = src.opacity;
+  clone.ctx.drawImage(src.canvas, 0, 0);
+  frame.layers.splice(curLayer, 0, clone);
+  renderLayers(); renderAll();
+}
+
+function delLayer() {
+  if (!project) return;
+  const frame = project.frames[curFrame];
+  if (frame.layers.length <= 1) return;
+  frame.layers.splice(curLayer, 1);
+  curLayer = Math.max(0, curLayer - 1);
+  renderLayers(); renderAll();
+}
+
+function moveLayerUp() {
+  if (!project) return;
+  const layers = project.frames[curFrame].layers;
+  if (curLayer <= 0) return; // already at top (visually top = index 0)
+  [layers[curLayer-1], layers[curLayer]] = [layers[curLayer], layers[curLayer-1]];
+  curLayer--;
+  renderLayers(); renderAll();
+}
+
+function moveLayerDown() {
+  if (!project) return;
+  const layers = project.frames[curFrame].layers;
+  if (curLayer >= layers.length - 1) return;
+  [layers[curLayer+1], layers[curLayer]] = [layers[curLayer], layers[curLayer+1]];
+  curLayer++;
+  renderLayers(); renderAll();
+}
+
+function getActiveCtx() {
+  if (!project) return null;
+  return project.frames[curFrame]?.layers[curLayer]?.ctx || null;
+}
+function getActiveCanvas() {
+  if (!project) return null;
+  return project.frames[curFrame]?.layers[curLayer]?.canvas || null;
+}
+
+// ─── Undo / Redo ──────────────────────────────────────────────────────────
+function pushUndo() {
+  const ctx = getActiveCtx();
+  if (!ctx) return;
+  const snap = {
+    frameIdx: curFrame, layerIdx: curLayer,
+    data: ctx.getImageData(0, 0, project.w, project.h)
+  };
+  undoStack.push(snap);
+  if (undoStack.length > MAX_UNDO) undoStack.shift();
+  redoStack = [];
+}
+
+function editUndo() {
+  if (!undoStack.length) return;
+  const snap = undoStack.pop();
+  const frame = project?.frames[snap.frameIdx];
+  const layer = frame?.layers[snap.layerIdx];
+  if (!layer) return;
+  redoStack.push({ frameIdx: snap.frameIdx, layerIdx: snap.layerIdx,
+    data: layer.ctx.getImageData(0, 0, project.w, project.h) });
+  layer.ctx.putImageData(snap.data, 0, 0);
+  curFrame = snap.frameIdx; curLayer = snap.layerIdx;
+  renderAll(); renderLayers(); renderTimeline();
+}
+
+function editRedo() {
+  if (!redoStack.length) return;
+  const snap = redoStack.pop();
+  const frame = project?.frames[snap.frameIdx];
+  const layer = frame?.layers[snap.layerIdx];
+  if (!layer) return;
+  undoStack.push({ frameIdx: snap.frameIdx, layerIdx: snap.layerIdx,
+    data: layer.ctx.getImageData(0, 0, project.w, project.h) });
+  layer.ctx.putImageData(snap.data, 0, 0);
+  curFrame = snap.frameIdx; curLayer = snap.layerIdx;
+  renderAll(); renderLayers(); renderTimeline();
+}
+
+// ─── Timeline ─────────────────────────────────────────────────────────────
+function renderTimeline() {
+  if (!project) return;
+  const strip = document.getElementById('tl-strip');
+  strip.innerHTML = '';
+  project.frames.forEach((frame, i) => {
+    const div = document.createElement('div');
+    div.className = 'frame-thumb' + (i === curFrame ? ' active' : '');
+    div.id = 'tframe-' + i;
+    div.onclick = () => goToFrame(i);
+    const tc = document.createElement('canvas');
+    tc.width = project.w; tc.height = project.h;
+    const num = document.createElement('div');
+    num.className = 'frame-num';
+    num.textContent = i + 1;
+    div.appendChild(tc); div.appendChild(num);
+    strip.appendChild(div);
+  });
+  document.getElementById('frame-counter').textContent = (curFrame + 1) + '/' + project.frames.length;
+  renderThumbnailStrip();
+}
+
+function goToFrame(idx) {
+  commitMove();
+  curFrame = Math.max(0, Math.min(idx, project.frames.length - 1));
+  curLayer = 0;
+  selection = null;
+  renderAll(); renderLayers(); renderTimeline(); loadMeta();
+  renderOverlay();
+}
+
+function addFrame() {
+  if (!project) return;
+  const f = createFrame(project.w, project.h);
+  project.frames.splice(curFrame + 1, 0, f);
+  goToFrame(curFrame + 1);
+}
+
+function copyFrame() {
+  if (!project) return;
+  const src = project.frames[curFrame];
+  const clone = { id: Date.now(), meta: { ...src.meta }, layers: src.layers.map(ly => {
+    const nl = createLayer(project.w, project.h, ly.name);
+    nl.visible = ly.visible; nl.opacity = ly.opacity;
+    nl.ctx.drawImage(ly.canvas, 0, 0);
+    return nl;
+  })};
+  project.frames.splice(curFrame + 1, 0, clone);
+  goToFrame(curFrame + 1);
+}
+
+function delFrame() {
+  if (!project || project.frames.length <= 1) return;
+  project.frames.splice(curFrame, 1);
+  goToFrame(Math.min(curFrame, project.frames.length - 1));
+}
+
+function prevFrame() { if (project && curFrame > 0) goToFrame(curFrame - 1); }
+function nextFrame() { if (project && curFrame < project.frames.length - 1) goToFrame(curFrame + 1); }
+
+// ─── Playback ─────────────────────────────────────────────────────────────
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const btn = document.getElementById('btn-play');
+  if (isPlaying) {
+    btn.innerHTML = '<i class="fa fa-stop"></i> <span>' + t('btn_stop') + '</span>';
+    btn.classList.add('play');
+    // Show current frame first, then schedule advance after the interval
+    const interval = (parseFloat(document.getElementById('tl-interval').value) || 2) * 1000;
+    playTimer = setTimeout(playTick, interval);
+  } else {
+    clearTimeout(playTimer);
+    btn.innerHTML = '<i class="fa fa-play"></i> <span>' + t('btn_play') + '</span>';
+    btn.classList.remove('play');
+  }
+}
+
+function playTick() {
+  if (!isPlaying) return;
+  const interval = (parseFloat(document.getElementById('tl-interval').value) || 2) * 1000;
+  let next = curFrame + 1;
+  if (next >= project.frames.length) next = 0;
+  goToFrame(next);
+  playTimer = setTimeout(playTick, interval);
+}
+
+// ─── Metadata ─────────────────────────────────────────────────────────────
+function loadMeta() {
+  if (!project) return;
+  const meta = project.frames[curFrame]?.meta || {};
+  document.getElementById('meta-desc').value  = meta.desc  || '';
+  document.getElementById('meta-scene').value = meta.scene || 1;
+  document.getElementById('meta-focal').value = meta.focal || '';
+  document.getElementById('meta-shot').value  = meta.shot  || '';
+}
+
+function saveMeta() {
+  if (!project) return;
+  const frame = project.frames[curFrame];
+  if (!frame) return;
+  frame.meta.desc  = document.getElementById('meta-desc').value;
+  frame.meta.scene = document.getElementById('meta-scene').value;
+  frame.meta.focal = document.getElementById('meta-focal').value;
+  frame.meta.shot  = document.getElementById('meta-shot').value;
+}
+
+// ─── Zoom ─────────────────────────────────────────────────────────────────
+const ZOOM_LEVELS = [.1,.15,.2,.25,.33,.5,.67,.75,1,1.25,1.5,2,2.5,3,4,5,6,8];
+
+function zoom(dir) {
+  if (!project) return;
+  if (dir === 0) {
+    const vp = document.getElementById('canvas-viewport');
+    const fitX = (vp.clientWidth  - 40) / project.w;
+    const fitY = (vp.clientHeight - 40) / project.h;
+    zoomLevel = Math.min(fitX, fitY, 1);
+  } else {
+    const idx = ZOOM_LEVELS.findIndex(z => z >= zoomLevel - .001);
+    const ni  = Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx + dir));
+    zoomLevel = ZOOM_LEVELS[ni];
+  }
+  applyZoom();
+}
+
+function applyZoom() {
+  const w = project.w * zoomLevel, h = project.h * zoomLevel;
+  const wrap = document.getElementById('canvas-wrap');
+  wrap.style.width = w + 'px'; wrap.style.height = h + 'px';
+  mainCanvas.style.width = w + 'px'; mainCanvas.style.height = h + 'px';
+  overlayCanvas.style.width = w + 'px'; overlayCanvas.style.height = h + 'px';
+  gridCanvas.style.width = w + 'px'; gridCanvas.style.height = h + 'px';
+  const pct = Math.round(zoomLevel * 100) + '%';
+  document.getElementById('zoom-label').textContent = pct;
+  document.getElementById('zoom-badge').textContent = pct;
+  renderGrid(); renderOverlay();
+}
+
+// ─── Grid ─────────────────────────────────────────────────────────────────
+function toggleGrid() {
+  showGrid = !showGrid;
+  document.getElementById('grid-btn').classList.toggle('active', showGrid);
+  renderGrid();
+}
+
+// ─── Tool selection ───────────────────────────────────────────────────────
+const TOOL_OPTS = {
+  pencil: 'opts-paint', brush: 'opts-paint', eraser: 'opts-paint',
+  fill: 'opts-fill', move: null, rotate: 'opts-rotate',
+  lasso: 'opts-sel', 'rect-sel': 'opts-sel', 'ell-sel': 'opts-sel',
+  text: 'opts-text', eye: null,
+};
+const TOOL_CURSORS = {
+  pencil: 'crosshair', brush: 'crosshair', eraser: 'crosshair',
+  fill: 'crosshair', move: 'grab', rotate: 'crosshair',
+  lasso: 'crosshair', 'rect-sel': 'crosshair', 'ell-sel': 'crosshair',
+  text: 'text', eye: 'crosshair',
+};
+
+function setTool(tool) {
+  commitMove();
+  if (currentTool === 'rotate' && tool !== 'rotate') commitRotate();
+  currentTool = tool;
+  document.querySelectorAll('.tool-btn[data-tool]').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === tool));
+  ['opts-paint','opts-fill','opts-sel','opts-text','opts-rotate'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  const opts = TOOL_OPTS[tool];
+  if (opts) {
+    const el = document.getElementById(opts);
+    if (el) el.style.display = 'flex';
+  }
+  document.getElementById('canvas-viewport').style.cursor = TOOL_CURSORS[tool] || 'crosshair';
+}
+
+// ─── Color ────────────────────────────────────────────────────────────────
+function previewColor(hex) {
+  primaryColor = hex;
+  document.getElementById('opt-color').value = hex;
+  document.getElementById('fg-color').value  = hex;
+}
+
+function setColor(hex) {
+  primaryColor = hex;
+  document.getElementById('opt-color').value = hex;
+  document.getElementById('fg-color').value  = hex;
+  addRecentColor(hex);
+}
+
+function addRecentColor(hex) {
+  const idx = recentColors.indexOf(hex);
+  if (idx !== -1) recentColors.splice(idx, 1);
+  recentColors.unshift(hex);
+  while (recentColors.length > 5) recentColors.pop();
+  renderRecentColors();
+}
+
+function renderRecentColors() {
+  const wrap = document.getElementById('recent-colors');
+  wrap.innerHTML = '';
+  recentColors.forEach(hex => {
+    const el = document.createElement('div');
+    Object.assign(el.style, {
+      width:'16px', height:'16px', borderRadius:'3px',
+      background:hex, border:'1.5px solid rgba(44,31,26,.2)', cursor:'pointer', flexShrink:'0',
+    });
+    el.title = hex;
+    el.onclick = () => setColor(hex);
+    wrap.appendChild(el);
+  });
+}
+
+// ─── Tool option updater ──────────────────────────────────────────────────
+function updateToolOpt() {
+  ['size','opacity','hardness','tolerance'].forEach(id => {
+    const slider = document.getElementById('opt-' + id);
+    const val    = document.getElementById('opt-' + id + '-val');
+    if (slider && val) val.textContent = slider.value;
+  });
+}
+
+/** Opens a prompt to edit the text of the active text layer */
+function editTextLayer() {
+  if (!activeTextLayer || !project) {
+    toast(lang === 'es' ? 'Selecciona una capa de texto primero' : 'Select a text layer first');
+    return;
+  }
+  const frame = project.frames[activeTextLayer.frameIdx];
+  if (!frame) return;
+  const ly = frame.layers[activeTextLayer.layerIdx];
+  if (!ly) return;
+
+  const newText = prompt(lang === 'es' ? 'Editar texto:' : 'Edit text:', activeTextLayer.text);
+  if (newText === null || newText === activeTextLayer.text) return;
+
+  pushUndo();
+  activeTextLayer.text = newText;
+
+  const fontFam  = document.getElementById('opt-font').value || activeTextLayer.font;
+  const fontSize = parseInt(document.getElementById('opt-font-size').value) || activeTextLayer.size;
+  const color    = document.getElementById('opt-text-color').value || activeTextLayer.color;
+  ly.ctx.clearRect(0, 0, project.w, project.h);
+  ly.ctx.font = `${fontSize}px ${fontFam}`;
+  ly.ctx.fillStyle = color;
+  ly.ctx.fillText(newText, activeTextLayer.x, activeTextLayer.y);
+
+  renderAll(); renderLayers();
+}
+
+/** Re-draws the active text layer when font or size changes */
+function updateTextLayer() {
+  if (!activeTextLayer || !project) return;
+  const frame = project.frames[activeTextLayer.frameIdx];
+  if (!frame) return;
+  // Find the layer — its index may have shifted; search by matching text+coords
+  const ly = frame.layers.find((l, i) => {
+    // Heuristic: match the entry's current layerIdx or nearest text layer
+    return i === activeTextLayer.layerIdx;
+  });
+  if (!ly) return;
+  const fontFam  = document.getElementById('opt-font').value || activeTextLayer.font;
+  const fontSize = parseInt(document.getElementById('opt-font-size').value) || activeTextLayer.size;
+  const color    = document.getElementById('opt-text-color').value || activeTextLayer.color;
+  activeTextLayer.font  = fontFam;
+  activeTextLayer.size  = fontSize;
+  activeTextLayer.color = color;
+  ly.ctx.clearRect(0, 0, project.w, project.h);
+  ly.ctx.font = `${fontSize}px ${fontFam}`;
+  ly.ctx.fillStyle = color;
+  ly.ctx.fillText(activeTextLayer.text, activeTextLayer.x, activeTextLayer.y);
+  renderAll(); renderLayers();
+}
+
+function setSelMode(mode) {
+  ['new','add','sub'].forEach(m => {
+    document.getElementById('sel-mode-' + m)?.classList.toggle('active', m === mode);
+  });
+}
+
+// ─── Canvas Pixel Coordinates ─────────────────────────────────────────────
+function getPixelCoords(e) {
+  const wrap = document.getElementById('canvas-wrap');
+  const rect = wrap.getBoundingClientRect();
+  return {
+    x: Math.floor((e.clientX - rect.left) / zoomLevel),
+    y: Math.floor((e.clientY - rect.top)  / zoomLevel),
+  };
+}
+function inBounds(x, y) {
+  return x >= 0 && y >= 0 && x < project.w && y < project.h;
+}
+function inSelection(x, y) {
+  if (!selection) return true;
+  const sel = selection;
+  if (sel.type === 'lasso' && sel.points) return pointInPoly(x, y, sel.points);
+  if (sel.type === 'ell-sel') {
+    const cx = sel.x + sel.w/2, cy = sel.y + sel.h/2;
+    if (!sel.w || !sel.h) return false;
+    return Math.pow((x-cx)/(sel.w/2),2) + Math.pow((y-cy)/(sel.h/2),2) <= 1;
+  }
+  return x >= sel.x && y >= sel.y && x < sel.x + sel.w && y < sel.y + sel.h;
+}
+function pointInPoly(x, y, pts) {
+  let inside = false;
+  for (let i=0, j=pts.length-1; i<pts.length; j=i++) {
+    if (((pts[i].y>y) !== (pts[j].y>y)) &&
+        (x < (pts[j].x-pts[i].x)*(y-pts[i].y)/(pts[j].y-pts[i].y)+pts[i].x)) inside=!inside;
+  }
+  return inside;
+}
+
+// ─── Pressure (Stylus) ────────────────────────────────────────────────────
+function getPressure(e) {
+  return (e.pressure > 0 && e.pressure <= 1) ? e.pressure : 0.5;
+}
+
+// ─── Drawing (Pencil / Brush / Eraser) ────────────────────────────────────
+function ensureScratch() {
+  if (!scratchCanvas || scratchCanvas.width !== project.w) {
+    scratchCanvas = document.createElement('canvas');
+    scratchCanvas.width = project.w; scratchCanvas.height = project.h;
+    scratchCtx = scratchCanvas.getContext('2d');
+  }
+}
+
+function getBaseSize() {
+  return parseInt(document.getElementById('opt-size').value) || 6;
+}
+
+function drawPixel(x, y, pressure) {
+  if (!inBounds(x, y) || !inSelection(x, y)) return;
+  const ctx = getActiveCtx(); if (!ctx) return;
+  const base = getBaseSize();
+  const sz   = (currentTool === 'brush') ? Math.max(1, base * pressure * 2) : base;
+  const opa  = (parseInt(document.getElementById('opt-opacity').value) || 100) / 100;
+  if (currentTool === 'eraser') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,1)';
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = opa;
+    ctx.fillStyle = primaryColor;
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, sz / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}
+
+function drawLine(x0, y0, x1, y1, pressure) {
+  const dx = Math.abs(x1-x0), dy = Math.abs(y1-y0);
+  const sx = x0<x1?1:-1, sy = y0<y1?1:-1;
+  let err = dx - dy;
+  while (true) {
+    drawPixel(x0, y0, pressure);
+    if (x0===x1 && y0===y1) break;
+    const e2 = 2*err;
+    if (e2 > -dy) { err -= dy; x0 += sx; }
+    if (e2 < dx)  { err += dx; y0 += sy; }
+  }
+}
+
+// ─── Flood Fill ───────────────────────────────────────────────────────────
+function floodFill(sx, sy) {
+  const ctx = getActiveCtx(); if (!ctx) return;
+  const W = project.w, H = project.h;
+  const id = ctx.getImageData(0, 0, W, H);
+  const d  = id.data;
+  const idx = (y,x) => (y*W+x)*4;
+  const tr  = id.data[idx(sy,sx)], tg = id.data[idx(sy,sx)+1];
+  const tb  = id.data[idx(sy,sx)+2], ta = id.data[idx(sy,sx)+3];
+  const fr  = parseInt(primaryColor.slice(1,3),16) || 0;
+  const fg  = parseInt(primaryColor.slice(3,5),16) || 0;
+  const fb  = parseInt(primaryColor.slice(5,7),16) || 0;
+  if (fr===tr && fg===tg && fb===tb && ta===255) return;
+  const tol = parseInt(document.getElementById('opt-tolerance').value) || 30;
+  const matches = (i) => {
+    return Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb)+Math.abs(d[i+3]-ta) <= tol*4;
+  };
+  const stack = [[sx,sy]]; const visited = new Uint8Array(W*H);
+  while (stack.length) {
+    const [x,y] = stack.pop();
+    if (x<0||x>=W||y<0||y>=H||visited[y*W+x]) continue;
+    if (!inSelection(x,y)) continue;   // ← respect selection boundary
+    const i = idx(y,x);
+    if (!matches(i)) continue;
+    visited[y*W+x]=1;
+    d[i]=fr; d[i+1]=fg; d[i+2]=fb; d[i+3]=255;
+    stack.push([x+1,y],[x-1,y],[x,y+1],[x,y-1]);
+  }
+  ctx.putImageData(id, 0, 0);
+}
+
+// ─── Eyedropper ───────────────────────────────────────────────────────────
+function eyedrop(x, y) {
+  const p = mainCtx.getImageData(x, y, 1, 1).data;
+  if (p[3] > 0) {
+    const hex = '#' + [p[0],p[1],p[2]].map(v=>v.toString(16).padStart(2,'0')).join('');
+    setColor(hex);
+  }
+}
+
+// ─── Move Tool ────────────────────────────────────────────────────────────
+function commitMove() {
+  if (!moveBuf || !project) return;
+  const ctx = getActiveCtx(); if (!ctx) return;
+  ctx.clearRect(0, 0, project.w, project.h);
+  ctx.drawImage(moveBuf, moveDX - movePad, moveDY - movePad);
+  moveBuf = null; movePad = 0; moveDX = 0; moveDY = 0;
+}
+
+// ─── Rotate ───────────────────────────────────────────────────────────────
+/**
+ * Accumulates incremental rotation without re-sampling on every step.
+ * Uses an OVERSIZED buffer (diagonal size) so pixels outside the canvas
+ * bounds are preserved during rotation and clipped only when committed.
+ * Only one drawImage per visual update → no blur accumulation.
+ */
+function rotateLayer(deg) {
+  const ctx = getActiveCtx(); const cv = getActiveCanvas();
+  if (!ctx || !cv) return;
+
+  // Snapshot original pixels if this is the first rotation in this session
+  if (!_rotateOrigin ||
+      _rotateOrigin.frameIdx !== curFrame ||
+      _rotateOrigin.layerIdx !== curLayer) {
+    pushUndo();
+    _rotateCumDeg = 0;
+    // Use an oversized buffer so rotated pixels outside the canvas are preserved
+    const diag = Math.ceil(Math.sqrt(project.w * project.w + project.h * project.h));
+    const pad  = Math.ceil((diag - Math.min(project.w, project.h)) / 2) + 2;
+    const bw   = project.w  + pad * 2;
+    const bh   = project.h  + pad * 2;
+    const bufCanvas = document.createElement('canvas');
+    bufCanvas.width = bw; bufCanvas.height = bh;
+    bufCanvas.getContext('2d').drawImage(cv, pad, pad);
+    _rotateOrigin = {
+      frameIdx: curFrame,
+      layerIdx: curLayer,
+      bufCanvas,
+      pad, bw, bh,
+    };
+  }
+
+  _rotateCumDeg += deg;
+  const totalAngle = _rotateCumDeg * Math.PI / 180;
+  const { bufCanvas, pad, bw, bh } = _rotateOrigin;
+
+  // Draw rotated result from origin buffer into a same-size temp canvas
+  // Center of rotation = center of layer (pad + w/2, pad + h/2) in buf coords
+  const tmp  = document.createElement('canvas');
+  tmp.width  = bw; tmp.height = bh;
+  const tCtx = tmp.getContext('2d');
+
+  if (_rotateCumDeg % 90 === 0) tCtx.imageSmoothingEnabled = false;
+
+  const cx = pad + project.w / 2;
+  const cy = pad + project.h / 2;
+  tCtx.translate(cx, cy);
+  tCtx.rotate(totalAngle);
+  tCtx.drawImage(bufCanvas, -cx, -cy);
+
+  // Crop the layer-sized window back onto the layer canvas
+  ctx.clearRect(0, 0, project.w, project.h);
+  ctx.drawImage(tmp, pad, pad, project.w, project.h, 0, 0, project.w, project.h);
+
+  // Update degree display
+  const dispEl = document.getElementById('rotate-deg-display');
+  if (dispEl) dispEl.textContent = _rotateCumDeg + '°';
+
+  renderAll(); renderLayers();
+}
+
+/** Call when leaving the rotate tool — resets degree counter display */
+function commitRotate() {
+  _rotateOrigin  = null;
+  _rotateCumDeg  = 0;
+  const dispEl = document.getElementById('rotate-deg-display');
+  if (dispEl) dispEl.textContent = '0°';
+}
+
+// ─── Deselect ─────────────────────────────────────────────────────────────
+function deselect() {
+  selection = null;
+  renderOverlay();
+}
+
+// ─── Selection clip path helper ───────────────────────────────────────────
+/**
+ * Applies the current selection shape as a clip path to ctx.
+ * Caller must ctx.save() before and ctx.restore() after.
+ */
+function applySelectionClip(ctx) {
+  if (!selection) return;
+  const sel = selection;
+  ctx.beginPath();
+  if (sel.type === 'ell-sel') {
+    ctx.ellipse(sel.x + sel.w/2, sel.y + sel.h/2, sel.w/2, sel.h/2, 0, 0, Math.PI*2);
+  } else if (sel.type === 'lasso' && sel.points && sel.points.length > 2) {
+    ctx.moveTo(sel.points[0].x, sel.points[0].y);
+    sel.points.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.closePath();
+  } else {
+    // rect-sel
+    ctx.rect(sel.x, sel.y, sel.w, sel.h);
+  }
+  ctx.clip();
+}
+
+// ─── Copy / Paste / Cut ───────────────────────────────────────────────────
+function editCopy() {
+  const srcCtx = getActiveCtx(); if (!srcCtx) return;
+  if (selection) {
+    // Extract only pixels inside the selection SHAPE (not just bbox)
+    const tmp = document.createElement('canvas');
+    tmp.width = project.w; tmp.height = project.h;
+    const tCtx = tmp.getContext('2d');
+    tCtx.save();
+    applySelectionClip(tCtx);
+    tCtx.drawImage(srcCtx.canvas, 0, 0);
+    tCtx.restore();
+    clipboard = {
+      data: tCtx.getImageData(selection.x, selection.y, selection.w||1, selection.h||1),
+      x: selection.x, y: selection.y, fullW: project.w, fullH: project.h,
+    };
+  } else {
+    clipboard = { data: srcCtx.getImageData(0, 0, project.w, project.h), x: 0, y: 0 };
+  }
+  toast(t('toast_copied'));
+}
+
+function editPaste() {
+  if (!project || !clipboard) return;
+  addLayer();
+  const ctx = getActiveCtx(); if (!ctx) return;
+  ctx.putImageData(clipboard.data, clipboard.x, clipboard.y);
+  renderAll(); renderLayers();
+  toast(t('toast_pasted'));
+}
+
+function editCut() {
+  editCopy(); // saves shape-masked copy first
+  const ctx = getActiveCtx(); if (!ctx) return;
+  pushUndo();
+  if (selection) {
+    // Erase only inside the selection SHAPE
+    ctx.save();
+    applySelectionClip(ctx);
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,1)';
+    if (selection.type === 'ell-sel') {
+      ctx.ellipse(selection.x + selection.w/2, selection.y + selection.h/2,
+                  selection.w/2, selection.h/2, 0, 0, Math.PI*2);
+      ctx.fill();
+    } else if (selection.type === 'lasso' && selection.points) {
+      ctx.beginPath();
+      ctx.moveTo(selection.points[0].x, selection.points[0].y);
+      selection.points.forEach(p => ctx.lineTo(p.x, p.y));
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.fillRect(selection.x, selection.y, selection.w, selection.h);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  } else {
+    ctx.clearRect(0, 0, project.w, project.h);
+  }
+  renderAll(); renderLayers();
+}
+
+// ─── Canvas Pointer Events ────────────────────────────────────────────────
+function setupCanvasEvents() {
+  const vp = document.getElementById('canvas-viewport');
+  vp.addEventListener('pointerdown', e => {
+    if (activePointerId !== null) return;
+    if (!project) return;
+    activePointerId = e.pointerId;
+    vp.setPointerCapture(e.pointerId);
+    onDown(e);
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!project) return;
+    const {x,y} = getPixelCoords(e);
+    if (inBounds(x,y)) document.getElementById('coords-badge').textContent = `${x}, ${y}`;
+    if (e.pointerId !== activePointerId) return;
+    onMove(e);
+  });
+  vp.addEventListener('pointerup', e => {
+    if (e.pointerId !== activePointerId) return;
+    activePointerId = null;
+    onUp(e);
+  });
+  vp.addEventListener('pointercancel', e => {
+    if (e.pointerId !== activePointerId) return;
+    if (currentTool === 'move') { activePointerId = null; onUp(e); }
+  });
+  vp.addEventListener('pointerleave', () => {
+    document.getElementById('coords-badge').textContent = '—';
+  });
+  vp.addEventListener('wheel', e => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+}
+
+function onDown(e) {
+  e.preventDefault();
+  const {x,y} = getPixelCoords(e);
+  isDrawing = true;
+  const pressure = getPressure(e);
+
+  if (currentTool === 'eye') { eyedrop(x,y); isDrawing=false; return; }
+  if (currentTool === 'fill') { pushUndo(); floodFill(x,y); renderAll(); return; }
+
+  if (currentTool === 'rect-sel' || currentTool === 'ell-sel') {
+    selStart = {x,y}; selEnd = {x,y}; selType = currentTool; selection = null;
+    return;
+  }
+  if (currentTool === 'lasso') {
+    lassoPoints = [{x,y}]; selection = null; return;
+  }
+
+  if (currentTool === 'move') {
+    if (!moveBuf) {
+      pushUndo();
+      const cv = getActiveCanvas(); if (!cv) return;
+      const pad = Math.max(project.w, project.h);
+      moveBuf = document.createElement('canvas');
+      moveBuf.width = project.w + pad*2; moveBuf.height = project.h + pad*2;
+      movePad = pad; moveDX = 0; moveDY = 0;
+      moveBuf.getContext('2d').drawImage(cv, pad, pad);
+    }
+    moveStart = {x, y};
+    return;
+  }
+
+  if (['pencil','brush','eraser'].includes(currentTool)) {
+    pushUndo();
+    strokeBuffer = []; strokePaintedIdx = 0;
+    drawPixel(x, y, pressure);
+    lastX = x; lastY = y;
+    renderAll();
+  }
+
+  if (currentTool === 'text') {
+    const txt = prompt(lang==='es' ? 'Texto:' : 'Text:');
+    if (!txt) { isDrawing=false; return; }
+    // Create a dedicated new layer for this text
+    const frame = project.frames[curFrame];
+    const n = frame.layers.length + 1;
+    const ly = createLayer(project.w, project.h, (lang==='es' ? 'Texto' : 'Text') + ' ' + n);
+    frame.layers.unshift(ly);
+    curLayer = 0;
+    const fontSize = parseInt(document.getElementById('opt-font-size').value) || 20;
+    const fontFam  = document.getElementById('opt-font').value || 'Arial';
+    const color    = document.getElementById('opt-text-color').value || primaryColor;
+    // Draw the text
+    ly.ctx.font = `${fontSize}px ${fontFam}`;
+    ly.ctx.fillStyle = color;
+    ly.ctx.fillText(txt, x, y);
+    // Store metadata for live re-render on font/size change
+    const entry = { frameIdx: curFrame, layerIdx: 0, text: txt, x, y,
+                    font: fontFam, size: fontSize, color };
+    textLayers.push(entry);
+    activeTextLayer = entry;
+    renderAll(); renderLayers();
+    isDrawing = false;
+  }
+}
+
+function onMove(e) {
+  if (!isDrawing) return;
+  const {x,y} = getPixelCoords(e);
+  const pressure = getPressure(e);
+
+  if (currentTool === 'rect-sel' || currentTool === 'ell-sel') {
+    selEnd = {x,y};
+    const sx=Math.min(selStart.x,x), sy=Math.min(selStart.y,y);
+    selection = { type:currentTool, x:sx, y:sy, w:Math.abs(x-selStart.x), h:Math.abs(y-selStart.y) };
+    renderOverlay(); return;
+  }
+  if (currentTool === 'lasso') {
+    lassoPoints.push({x,y});
+    const xs=lassoPoints.map(p=>p.x), ys=lassoPoints.map(p=>p.y);
+    selection = { type:'lasso', points:[...lassoPoints],
+      x:Math.min(...xs), y:Math.min(...ys),
+      w:Math.max(...xs)-Math.min(...xs), h:Math.max(...ys)-Math.min(...ys) };
+    renderOverlay(); return;
+  }
+
+  if (currentTool === 'move') {
+    if (!moveStart || !moveBuf) return;
+    moveDX += (x - moveStart.x); moveDY += (y - moveStart.y);
+    moveStart = {x,y};
+    renderAll(); return;
+  }
+
+  if (['pencil','brush','eraser'].includes(currentTool)) {
+    drawLine(lastX, lastY, x, y, pressure);
+    lastX = x; lastY = y;
+    renderAll();
+  }
+}
+
+function onUp(e) {
+  if (currentTool === 'rect-sel' || currentTool === 'ell-sel') {
+    if (selStart && selEnd) {
+      const sx=Math.min(selStart.x,selEnd.x), sy=Math.min(selStart.y,selEnd.y);
+      const sw=Math.abs(selEnd.x-selStart.x), sh=Math.abs(selEnd.y-selStart.y);
+      selection = (sw>2&&sh>2) ? { type:selType, x:sx, y:sy, w:sw, h:sh } : null;
+      selStart = null; renderOverlay();
+    }
+  }
+  if (currentTool === 'lasso' && lassoPoints.length > 3) {
+    const xs=lassoPoints.map(p=>p.x), ys=lassoPoints.map(p=>p.y);
+    selection = { type:'lasso', points:lassoPoints,
+      x:Math.min(...xs), y:Math.min(...ys),
+      w:Math.max(...xs)-Math.min(...xs), h:Math.max(...ys)-Math.min(...ys) };
+    lassoPoints = []; renderOverlay();
+  }
+  if (currentTool === 'move') {
+    moveStart = null;
+    renderLayers(); renderThumbnailStrip();
+  }
+  if (['pencil','brush','eraser'].includes(currentTool)) {
+    renderLayers(); renderThumbnailStrip();
+  }
+  isDrawing = false;
+}
+
+// ─── Keyboard Shortcuts ───────────────────────────────────────────────────
+function setupKeyboard() {
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? editRedo() : editUndo(); }
+    if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); editRedo(); }
+    if (ctrl && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); generateStoryboard(); }
+    if (ctrl && e.key.toLowerCase() === 'c') { e.preventDefault(); editCopy(); }
+    if (ctrl && e.key.toLowerCase() === 'v') { e.preventDefault(); editPaste(); }
+    if (ctrl && e.key.toLowerCase() === 'x') { e.preventDefault(); editCut(); }
+    if (e.key === ' ')          { e.preventDefault(); if (project) togglePlay(); }
+    if (e.key === 'ArrowLeft')  { e.preventDefault(); if (project) prevFrame(); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); if (project) nextFrame(); }
+    if (e.key === 'Home')       { e.preventDefault(); if (project) goToFrame(0); }
+    if (e.key === 'End')        { e.preventDefault(); if (project) goToFrame(project.frames.length-1); }
+    if (e.key === 'Escape')     { selection = null; renderOverlay(); }
+    if (!ctrl) {
+      if (e.key === 'p') setTool('pencil');
+      if (e.key === 'b') setTool('brush');
+      if (e.key === 'e') setTool('eraser');
+      if (e.key === 'f') setTool('fill');
+      if (e.key === 'i') setTool('eye');
+      if (e.key === 'm') setTool('move');
+      if (e.key === 't') setTool('text');
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.menu-item') && !e.target.classList.contains('menu-btn')) {
+      document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open'));
+      document.querySelectorAll('.menu-btn.open').forEach(b => b.classList.remove('open'));
+    }
+  });
+}
+
+// ─── XML Save / Load ─────────────────────────────────────────────────────
+function saveProject() {
+  if (!project) { toast(t('toast_no_project')); return; }
+  let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<storyboard>\n  <project>\n`;
+  xml += `    <projectname>${(project.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</projectname>\n`;
+  xml += `    <resolution width="${project.w}" height="${project.h}"/>\n`;
+  xml += `    <frames>\n`;
+  project.frames.forEach((frame, fi) => {
+    xml += `      <frame id="${frame.id}" order="${fi+1}" scene="${frame.meta.scene||1}" `;
+    xml += `focalLength="${frame.meta.focal||''}" shotType="${frame.meta.shot||''}" `;
+    xml += `description="${(frame.meta.desc||'').replace(/"/g,'&quot;')}">\n`;
+    xml += `        <layers>\n`;
+    frame.layers.forEach(ly => {
+      const dataUrl = ly.canvas.toDataURL('image/png');
+      const b64 = dataUrl.split(',')[1];
+      xml += `          <layer id="${ly.id}" visible="${ly.visible}" name="${ly.name}" opacity="${ly.opacity}">\n`;
+      xml += `            <imageData>${b64}</imageData>\n`;
+      xml += `          </layer>\n`;
+    });
+    xml += `        </layers>\n`;
+    // Thumbnail
+    const tc = document.createElement('canvas');
+    tc.width = 120; tc.height = Math.round(120 * project.h / project.w);
+    const tCtx = tc.getContext('2d');
+    for (let li=frame.layers.length-1;li>=0;li--) {
+      if (!frame.layers[li].visible) continue;
+      tCtx.globalAlpha = frame.layers[li].opacity;
+      tCtx.drawImage(frame.layers[li].canvas, 0, 0, tc.width, tc.height);
+      tCtx.globalAlpha = 1;
+    }
+    xml += `        <thumbnail>${tc.toDataURL('image/png').split(',')[1]}</thumbnail>\n`;
+    xml += `      </frame>\n`;
+  });
+  xml += `    </frames>\n  </project>\n</storyboard>`;
+  const blob = new Blob([xml], { type: 'text/xml' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'storyboard.xml';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t('toast_saved'));
+}
+
+function openProject() {
+  document.getElementById('xml-input').click();
+}
+
+function loadXML(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(e.target.result, 'text/xml');
+      const res = doc.querySelector('resolution');
+      const pnEl = doc.querySelector('projectname');
+      const w = parseInt(res.getAttribute('width')) || 1920;
+      const h = parseInt(res.getAttribute('height')) || 1080;
+      project = { w, h, name: pnEl ? pnEl.textContent : '', frames: [] };
+      resizeCanvases(w, h);
+
+      const frameEls = doc.querySelectorAll('frame');
+      const loadPromises = [];
+
+      frameEls.forEach(fEl => {
+        const frame = {
+          id: fEl.getAttribute('id') || Date.now(),
+          meta: {
+            desc:  fEl.getAttribute('description') || '',
+            scene: fEl.getAttribute('scene') || 1,
+            focal: fEl.getAttribute('focalLength') || '',
+            shot:  fEl.getAttribute('shotType') || '',
+          },
+          layers: []
+        };
+
+        const layerEls = fEl.querySelectorAll('layer');
+        layerEls.forEach(lEl => {
+          const ly = createLayer(w, h, lEl.getAttribute('name') || 'Layer');
+          ly.visible = lEl.getAttribute('visible') !== 'false';
+          ly.opacity = parseFloat(lEl.getAttribute('opacity') || '1');
+          const b64 = lEl.querySelector('imageData')?.textContent;
+          if (b64) {
+            const p = new Promise(res => {
+              const img = new Image();
+              img.onload = () => { ly.ctx.drawImage(img, 0, 0); res(); };
+              img.src = 'data:image/png;base64,' + b64;
+            });
+            loadPromises.push(p);
+          }
+          frame.layers.push(ly);
+        });
+        if (!frame.layers.length) frame.layers.push(createLayer(w, h, 'Layer 1'));
+        project.frames.push(frame);
+      });
+
+      if (!project.frames.length) project.frames.push(createFrame(w, h));
+
+      Promise.all(loadPromises).then(() => {
+        curFrame = 0; curLayer = 0;
+        document.getElementById('empty-state').style.display = 'none';
+        document.getElementById('canvas-viewport').style.display = 'flex';
+        document.getElementById('zoom-badge').style.display = 'block';
+        document.getElementById('coords-badge').style.display = 'block';
+        zoom(0);
+        renderAll(); renderLayers(); renderTimeline(); loadMeta();
+        document.getElementById('project-name-input').value = project.name || '';
+        toast(t('toast_loaded'));
+      });
+    } catch(err) {
+      console.error(err);
+      toast('Error loading project');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function closeProject() {
+  document.getElementById('project-name-input').value = '';
+  project = null;
+  curFrame = 0; curLayer = 0;
+  mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+  document.getElementById('empty-state').style.display = 'flex';
+  document.getElementById('canvas-viewport').style.display = 'none';
+  document.getElementById('zoom-badge').style.display = 'none';
+  document.getElementById('coords-badge').style.display = 'none';
+  document.getElementById('layer-list').innerHTML = '';
+  document.getElementById('tl-strip').innerHTML = '';
+}
+
+// ─── Export PNG ───────────────────────────────────────────────────────────
+function saveFramePNG() {
+  if (!project) { toast(t('toast_no_project')); return; }
+  const tmp = document.createElement('canvas');
+  tmp.width = project.w; tmp.height = project.h;
+  const tCtx = tmp.getContext('2d');
+  const frame = project.frames[curFrame];
+  for (let li=frame.layers.length-1;li>=0;li--) {
+    if (!frame.layers[li].visible) continue;
+    tCtx.globalAlpha = frame.layers[li].opacity;
+    tCtx.drawImage(frame.layers[li].canvas, 0, 0);
+    tCtx.globalAlpha = 1;
+  }
+  tmp.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `frame_${String(curFrame+1).padStart(3,'0')}.png`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+}
+
+function importImageAsLayer() {
+  if (!project) { toast(t('toast_no_project')); return; }
+  document.getElementById('img-input').click();
+}
+
+function handleImageImport(file) {
+  if (!file || !project) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const frame = project.frames[curFrame];
+    const n   = frame.layers.length + 1;
+    const ly  = createLayer(project.w, project.h, (lang === 'es' ? 'Imagen ' : 'Image ') + n);
+    // Scale image to fit layer canvas keeping aspect ratio
+    const scaleX = project.w / img.width;
+    const scaleY = project.h / img.height;
+    const scale  = Math.min(scaleX, scaleY, 1); // never upscale beyond 1x
+    const dw = Math.round(img.width  * scale);
+    const dh = Math.round(img.height * scale);
+    const dx = Math.round((project.w - dw) / 2);
+    const dy = Math.round((project.h - dh) / 2);
+    ly.ctx.drawImage(img, dx, dy, dw, dh);
+    frame.layers.unshift(ly);
+    curLayer = 0;
+    URL.revokeObjectURL(url);
+    renderAll(); renderLayers(); renderThumbnailStrip();
+  };
+  img.src = url;
+}
+
+function saveAllPNG() {
+  if (!project) { toast(t('toast_no_project')); return; }
+  project.frames.forEach((frame, i) => {
+    const tmp = document.createElement('canvas');
+    tmp.width = project.w; tmp.height = project.h;
+    const tCtx = tmp.getContext('2d');
+    for (let li=frame.layers.length-1;li>=0;li--) {
+      if (!frame.layers[li].visible) continue;
+      tCtx.globalAlpha = frame.layers[li].opacity;
+      tCtx.drawImage(frame.layers[li].canvas, 0, 0);
+      tCtx.globalAlpha = 1;
+    }
+    tmp.toBlob(blob => {
+      setTimeout(() => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `frame_${String(i+1).padStart(3,'0')}.png`;
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }, i * 100);
+    });
+  });
+}
+
+// ─── Modals / Menus ───────────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function toggleMenu(btn) {
+  const dd = btn.nextElementSibling;
+  const wasOpen = dd.classList.contains('open');
+  document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open'));
+  document.querySelectorAll('.menu-btn.open').forEach(b => b.classList.remove('open'));
+  if (!wasOpen) { dd.classList.add('open'); btn.classList.add('open'); }
+}
+
+function newProject()  { openModal('modal-new'); }
+function showAbout()   { openModal('modal-about'); }
+
+function confirmNew() {
+  const w = Math.max(1, Math.min(4096, parseInt(document.getElementById('new-w').value) || 1920));
+  const h = Math.max(1, Math.min(4096, parseInt(document.getElementById('new-h').value) || 1080));
+  closeModal('modal-new');
+  initProject(w, h);
+}
+
+function setRes(w, h) {
+  document.getElementById('new-w').value = w;
+  document.getElementById('new-h').value = h;
+}
+
+// ─── Language ────────────────────────────────────────────────────────────
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('zb_lang', l);
+  applyTranslations();
+  if (project) renderLayers();
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────
+function toast(msg) {
+  const wrap = document.getElementById('toast-wrap');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity='0'; setTimeout(() => el.remove(), 250); }, 2000);
+}
+
+// ─── Generate Storyboard ─────────────────────────────────────────────────────
+function generateStoryboard() {
+  if (!project) { toast(t('toast_no_project')); return; }
+
+  const frames = project.frames;
+  const projectName = (project.name && project.name.trim()) ? project.name : (lang === 'es' ? 'Sin título' : 'Untitled');
+  const aspectW = project.w, aspectH = project.h;
+  const isEs = lang === 'es';
+
+  // Pre-render all frames to base64 once
+  const frameData = frames.map((frame, idx) => {
+    const c = document.createElement('canvas');
+    c.width = project.w; c.height = project.h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, project.w, project.h);
+    for (let i = frame.layers.length - 1; i >= 0; i--) {
+      if (!frame.layers[i].visible) continue;
+      ctx.globalAlpha = frame.layers[i].opacity;
+      ctx.drawImage(frame.layers[i].canvas, 0, 0);
+      ctx.globalAlpha = 1;
+    }
+    const meta = frame.meta || {};
+    return {
+      idx,
+      src:   c.toDataURL('image/png'),
+      scene: meta.scene || 1,
+      shot:  meta.shot  || '—',
+      focal: meta.focal ? meta.focal + ' mm' : '—',
+      desc:  meta.desc  || '',
+    };
+  });
+
+  // Store data on opener so popup can read via window.opener._sbData
+  window._sbData = { frameData, projectName, aspectW, aspectH, isEs };
+
+
+  // Open popup as about:blank then inject everything via DOM — works from file://
+  const win = window.open('about:blank', '_blank', 'width=960,height=800,scrollbars=yes,resizable=yes');
+  if (!win) { toast(lang==='es' ? 'Permite ventanas emergentes' : 'Allow pop-ups'); return; }
+
+     // Write minimal HTML shell — popup uses DOM injection, no inline JS needed
+  win.document.open();
+  win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Storyboard</title></head><body><div id="toolbar"></div><div id="pages"></div></body></html>');
+  win.document.close();
+
+  // Inject CSS via style element
+  const winStyle = win.document.createElement('style');
+  winStyle.textContent = [
+    ':root{--accent:#8B5E52;}',
+    '*{box-sizing:border-box;margin:0;padding:0;}',
+    'body{background:#e8e4e0;font-family:sans-serif;font-size:12px;color:#222;}',
+    '#toolbar{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:10px;',
+    'padding:8px 16px;background:#3a3030;color:#f0e8e5;box-shadow:0 2px 8px rgba(0,0,0,.3);flex-wrap:wrap;}',
+    '#toolbar h2{font-size:14px;font-weight:700;color:#e8c8b8;margin-right:8px;}',
+    '.tb-sep{width:1px;height:20px;background:rgba(255,255,255,.2);}',
+    '.tb-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);',
+    'border-radius:5px;color:#f0e8e5;font-family:inherit;font-size:11.5px;font-weight:600;',
+    'padding:5px 12px;cursor:pointer;transition:.15s;display:flex;align-items:center;gap:5px;}',
+    '.tb-btn:hover{background:rgba(255,255,255,.2);}',
+    '.tb-btn.close{border-color:rgba(255,100,100,.4);color:#ffaaaa;}',
+    '.tb-btn.close:hover{background:rgba(255,60,60,.2);}',
+    '#page-indicator{font-family:monospace;font-size:11px;color:rgba(255,255,255,.6);margin-left:auto;}',
+    '#zoom-slider{width:80px;accent-color:var(--accent);cursor:pointer;}',
+    '#zoom-val{font-family:monospace;font-size:10.5px;color:rgba(255,255,255,.7);min-width:36px;}',
+    '.layout-btn{background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.2);',
+    'border-radius:6px;cursor:pointer;padding:5px 7px;display:flex;align-items:center;gap:3px;transition:.15s;}',
+    '.layout-btn:hover{background:rgba(255,255,255,.22);}',
+    '.layout-btn.active{border-color:#C8A882;background:rgba(200,168,130,.2);}',
+    '.layout-icon{display:grid;gap:2px;}',
+    '.layout-icon .c{background:rgba(255,255,255,.6);border-radius:1px;}',
+    '.layout-btn.active .layout-icon .c{background:#C8A882;}',
+    '.layout-label{font-family:monospace;font-size:10px;color:rgba(255,255,255,.6);}',
+    '.layout-btn.active .layout-label{color:#C8A882;}',
+    '#pages{display:flex;flex-direction:column;align-items:center;gap:28px;padding:28px 24px;zoom:1;}',
+    '.sb-page{width:816px;height:1056px;background:#fff;border-radius:3px;',
+    'box-shadow:0 4px 24px rgba(0,0,0,.25);padding:48px 52px 40px;',
+    'display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;',
+    'page-break-after:always;break-after:page;}',
+    '.sb-page-header{display:flex;justify-content:space-between;align-items:baseline;',
+    'flex-shrink:0;margin-bottom:4px;}',
+    '.sb-project-name{font-size:12px;font-weight:700;color:#333;}',
+    '.sb-page-num{font-size:9px;color:#888;font-family:monospace;}',
+    '.sb-divider{border:none;border-top:1.5px solid #555;margin-bottom:8px;flex-shrink:0;}',
+    '.sb-frames{flex:1;display:flex;flex-direction:column;gap:0;min-height:0;}',
+    '.sb-frame{flex:1;min-height:0;display:flex;flex-direction:column;gap:3px;',
+    'padding-bottom:6px;border-bottom:1px solid #e0d8d5;}',
+    '.sb-frame:last-child{border-bottom:none;padding-bottom:0;}',
+    '.sb-frame-empty{opacity:.3;}',
+    '.sb-frame-header{display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}',
+    '.sb-frame-num{font-size:9px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;}',
+    '.sb-frame-scene{font-size:8.5px;color:#999;font-family:monospace;}',
+    '.sb-img-wrap{flex:1;min-height:0;background:#f4f0ee;border:1px solid #d4c8c4;',
+    'border-radius:2px;overflow:hidden;display:flex;align-items:center;justify-content:center;}',
+    '.sb-img{max-width:100%;max-height:100%;width:auto;height:auto;display:block;object-fit:contain;}',
+    '.sb-meta-row{display:flex;gap:20px;font-size:8.5px;color:#555;flex-shrink:0;}',
+    '.sb-meta-row b{color:#333;}',
+    '.sb-desc{font-size:9px;color:#333;font-style:italic;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    '.sb-desc-lines{display:flex;flex-direction:column;gap:5px;flex-shrink:0;}',
+    '.sb-desc-lines div{height:1px;background:#e0d8d4;}',
+    '.sb-page-footer{flex-shrink:0;padding-top:6px;font-size:8px;color:#ccc;text-align:center;',
+    'font-family:monospace;border-top:1px solid #f0e8e5;margin-top:4px;}',
+    '@page{size:letter portrait;margin:0;}',
+    '@media print{',
+    '*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}',
+    'html,body{width:100%;height:100%;margin:0;padding:0;background:white;}',
+    '#toolbar{display:none!important;}',
+    '#pages{padding:0!important;gap:0!important;zoom:1!important;display:block!important;}',
+    '.sb-page{width:100vw!important;height:100vh!important;box-shadow:none!important;',
+    'border-radius:0!important;overflow:hidden!important;margin:0!important;',
+    'break-after:page;page-break-after:always;}',
+    '.sb-page:last-child{break-after:avoid;page-break-after:avoid;}}',
+  ].join('');
+  win.document.head.appendChild(winStyle);
+
+  // Build toolbar HTML via DOM
+  const lbl = isEs
+    ? { layout:'DISEÑO', fitW:'Ajustar ancho', print:'Imprimir', close:'Cerrar',
+        pages:'páginas', l3:'3 por página', l4:'4 por página', l6:'6 por página' }
+    : { layout:'LAYOUT', fitW:'Fit width', print:'Print', close:'Close',
+        pages:'pages', l3:'3 per page', l4:'4 per page', l6:'6 per page' };
+
+  const tb = win.document.getElementById('toolbar');
+  tb.innerHTML = [
+    '<h2>&#128196; Storyboard</h2>',
+    '<div class="tb-sep"></div>',
+    '<button class="tb-btn" onclick="adjustZoom(-10)">\u2212</button>',
+    '<input type="range" id="zoom-slider" min="25" max="200" value="100" oninput="setZoom(this.value)">',
+    '<button class="tb-btn" onclick="adjustZoom(10)">+</button>',
+    '<span id="zoom-val">100%</span>',
+    '<button class="tb-btn" onclick="fitWidth()">' + lbl.fitW + '</button>',
+    '<div class="tb-sep"></div>',
+    '<span style="font-size:10px;color:rgba(255,255,255,.5);font-family:monospace">' + lbl.layout + '</span>',
+    '<button class="layout-btn active" data-layout="3" onclick="buildPages(3)" title="' + lbl.l3 + '">',
+      '<div class="layout-icon" style="grid-template-columns:1fr;grid-template-rows:repeat(3,6px);width:14px">',
+      '<div class="c"></div><div class="c"></div><div class="c"></div></div>',
+      '<span class="layout-label">3</span></button>',
+    '<button class="layout-btn" data-layout="4" onclick="buildPages(4)" title="' + lbl.l4 + '">',
+      '<div class="layout-icon" style="grid-template-columns:repeat(2,6px);grid-template-rows:repeat(2,6px);width:14px">',
+      '<div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div></div>',
+      '<span class="layout-label">4</span></button>',
+    '<button class="layout-btn" data-layout="6" onclick="buildPages(6)" title="' + lbl.l6 + '">',
+      '<div class="layout-icon" style="grid-template-columns:repeat(2,6px);grid-template-rows:repeat(3,5px);width:14px">',
+      '<div class="c"></div><div class="c"></div><div class="c"></div>',
+      '<div class="c"></div><div class="c"></div><div class="c"></div></div>',
+      '<span class="layout-label">6</span></button>',
+    '<div class="tb-sep"></div>',
+    '<button class="tb-btn" onclick="window.print()">&#128424; ' + lbl.print + '</button>',
+    '<span id="page-indicator"></span>',
+    '<button class="tb-btn close" onclick="window.close()">\u2715 ' + lbl.close + '</button>',
+  ].join('');
+
+  // Inject JS functions directly into popup window's global scope
+  const LAYOUTS = {
+    3: { perPage:3, cols:1, showDesc:true,  showLines:true  },
+    4: { perPage:4, cols:2, showDesc:true,  showLines:false },
+    6: { perPage:6, cols:2, showDesc:false, showLines:false },
+  };
+  const L = isEs
+    ? { frame:'Frame', scene:'Escena', shot:'Tipo de plano', focal:'Focal',
+        project:'Proyecto', page:'P\u00e1gina', of:'de', footer:'' }
+    : { frame:'Frame', scene:'Scene', shot:'Shot type', focal:'Focal length',
+        project:'Project', page:'Page', of:'of', footer:'' };
+
+  win.FRAME_DATA   = frameData;
+  win.PROJECT_NAME = projectName;
+  win.ASPECT_W     = aspectW;
+  win.ASPECT_H     = aspectH;
+  win.IS_ES        = isEs;
+  win.L            = L;
+  win.LAYOUTS      = LAYOUTS;
+  win.currentLayout = 3;
+  win.currentZoom   = 100;
+
+  win.buildPages = function(lk) {
+    const layout = win.LAYOUTS[lk];
+    const { perPage, cols, showDesc, showLines } = layout;
+    const total = Math.ceil(win.FRAME_DATA.length / perPage);
+    let html = '';
+    for (let p = 0; p < total; p++) {
+      const slice = win.FRAME_DATA.slice(p * perPage, (p + 1) * perPage);
+      while (slice.length < perPage) slice.push(null);
+      const gridSt = cols === 1
+        ? 'display:flex;flex-direction:column;'
+        : 'display:grid;grid-template-columns:repeat(' + cols + ',1fr);gap:6px 10px;';
+      let fh = '';
+      slice.forEach(function(fd) {
+        if (!fd) {
+          fh += '<div class="sb-frame sb-frame-empty">' +
+            '<div class="sb-frame-header"><span>&nbsp;</span><span>&nbsp;</span></div>' +
+            '<div class="sb-img-wrap" style="flex:1"></div>' +
+            (showDesc ? '<div class="sb-desc">&nbsp;</div>' : '') +
+            (showLines ? '<div class="sb-desc-lines"><div></div><div></div></div>' : '') +
+            '</div>';
+          return;
+        }
+        fh += '<div class="sb-frame">' +
+          '<div class="sb-frame-header">' +
+          '<span class="sb-frame-num">' + win.L.frame + ' ' + (fd.idx + 1) + '</span>' +
+          '<span class="sb-frame-scene">' + win.L.scene + ' ' + fd.scene + '</span>' +
+          '</div>' +
+          '<div class="sb-img-wrap">' +
+          '<img src="' + fd.src + '" class="sb-img" style="aspect-ratio:' + win.ASPECT_W + '/' + win.ASPECT_H + '">' +
+          '</div>' +
+          '<div class="sb-meta-row">' +
+          '<span><b>' + win.L.shot + ':</b> ' + fd.shot + '</span>' +
+          '<span><b>' + win.L.focal + ':</b> ' + fd.focal + '</span>' +
+          '</div>' +
+          (showDesc ? '<div class="sb-desc">' + (fd.desc || '&nbsp;') + '</div>' : '') +
+          (showLines ? '<div class="sb-desc-lines"><div></div><div></div></div>' : '') +
+          '</div>';
+      });
+      html += '<div class="sb-page">' +
+        '<div class="sb-page-header">' +
+        '<span class="sb-project-name">' + win.L.project + ': ' + win.PROJECT_NAME + '</span>' +
+        '<span class="sb-page-num">' + win.L.page + ' ' + (p + 1) + ' ' + win.L.of + ' ' + total + '</span>' +
+        '</div>' +
+        '<hr class="sb-divider">' +
+        '<div class="sb-frames" style="' + gridSt + '">' + fh + '</div>' +
+        '<div class="sb-page-footer">Ztoryboard &middot; ' + win.L.footer + ' &middot; </div>' +
+        '</div>';
+    }
+    win.document.getElementById('pages').innerHTML = html;
+    const ind = win.document.getElementById('page-indicator');
+    if (ind) ind.textContent = win.FRAME_DATA.length + ' frames \u00b7 ' + total + ' ' + (win.IS_ES ? 'p\u00e1ginas' : 'pages');
+    win.document.querySelectorAll('.layout-btn').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.layout) === lk);
+    });
+    win.currentLayout = lk;
+  };
+
+  win.setZoom = function(v) {
+    win.currentZoom = Math.max(25, Math.min(200, parseInt(v)));
+    const zv = win.document.getElementById('zoom-val');
+    const zs = win.document.getElementById('zoom-slider');
+    const pg = win.document.getElementById('pages');
+    if (zv) zv.textContent = win.currentZoom + '%';
+    if (zs) zs.value = win.currentZoom;
+    if (pg) pg.style.zoom = win.currentZoom / 100;
+  };
+  win.adjustZoom = function(d) { win.setZoom(win.currentZoom + d); };
+  win.fitWidth = function() {
+    const aw = win.innerWidth - 48;
+    win.setZoom(Math.max(25, Math.min(200, Math.floor(aw / 816 * 100))));
+  };
+
+  // Build pages and fit width
+  win.buildPages(3);
+  setTimeout(() => win.fitWidth(), 50);
+}
+
+// ─── Project name ─────────────────────────────────────────────────────────
+function onProjectNameInput() {
+  if (project) project.name = document.getElementById('project-name-input').value;
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────
+function init() {
+  applyTranslations();
+  setupCanvasEvents();
+  setupKeyboard();
+
+  // File inputs
+  document.getElementById('img-input').addEventListener('change', e => {
+    const f = e.target.files[0]; if (f) handleImageImport(f); e.target.value = '';
+  });
+  document.getElementById('xml-input').addEventListener('change', e => {
+    const f = e.target.files[0]; if (f) loadXML(f); e.target.value = '';
+  });
+
+  // Sync size slider with num input
+  const sizeSlider = document.getElementById('opt-size');
+  const sizeNum    = document.getElementById('opt-size-num');
+  sizeSlider.addEventListener('input',  () => { sizeNum.value = sizeSlider.value; document.getElementById('opt-size-val').textContent = sizeSlider.value; });
+  sizeNum.addEventListener('input',     () => { sizeSlider.value = sizeNum.value; document.getElementById('opt-size-val').textContent = sizeNum.value; });
+
+  // Close modals on overlay click
+  document.querySelectorAll('.modal-overlay').forEach(o => {
+    o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); });
+  });
+
+  // Escape closes modals
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-overlay.open').forEach(m => m.classList.remove('open'));
+    }
+  });
+}
+
+window.addEventListener('load', init);
+
+return {
+  toggleMenu, newProject, openProject, saveProject, closeProject,
+  saveFramePNG, saveAllPNG, importImageAsLayer, onProjectNameInput,
+  editUndo, editRedo, editCopy, editPaste, editCut,
+  showAbout, closeModal, confirmNew, setRes,
+  setTool, setColor, previewColor, setLang, updateTextLayer, editTextLayer,
+  zoom, toggleGrid,
+  addLayer, dupLayer, delLayer, moveLayerUp, moveLayerDown, deselect, commitRotate, generateStoryboard,
+  addFrame, copyFrame, delFrame, goToFrame, togglePlay,
+  saveMeta, updateToolOpt, setSelMode, rotateLayer,
+};
+})();
+</script>
+</body>
+</html>
